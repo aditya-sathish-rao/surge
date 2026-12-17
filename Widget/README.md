@@ -14,7 +14,7 @@ the placeholder instead of failing.
 ## Layout rules that are not obvious
 
 - Everything in the widget is at least 11 pt. Readouts use the Light readout tokens.
-- Cards stay dark in both appearances, so the background is the card token inside
+- Cards adapt to Light and Dark appearances through `SurgeColors.card(for:)`, drawn inside
   `ContainerRelativeShape`.
 - A stalled or idle row uses `Text(date, style: .timer)`, so the system keeps the elapsed label
   ticking between timeline reloads instead of the widget asking for one.

@@ -166,39 +166,56 @@ struct CodexReader: TranscriptFileReader {
             guard let record = try? JSONDecoder().decode(CodexRecord.self, from: Data(line)) else {
                 return false
             }
-            if record.type == "turn_context" {
-                if state.model == nil, let name = record.payload?.model, !name.isEmpty {
-                    state.model = name
-                }
-            } else if record.type == "event_msg",
-                record.payload?.type == "token_count",
-                let info = record.payload?.info,
-                info.lastTokenUsage != nil || info.totalTokenUsage != nil
-            {
-                if state.previousTotalUsage == nil, let total = info.totalTokenUsage {
-                    state.previousTotalUsage = total
-                }
-                if !state.contextResolved {
-                    if let pending = state.pendingContextTotal {
-                        if let older = info.totalTokenUsage {
-                            state.lastContextTokens = max(0, pending.delta(from: older).inputTokens)
-                            state.contextResolved = true
-                            state.pendingContextTotal = nil
-                        }
-                    } else if let last = info.lastTokenUsage {
-                        state.lastContextTokens = max(0, last.inputTokens)
-                        state.contextResolved = true
-                    } else if let total = info.totalTokenUsage {
-                        state.pendingContextTotal = total
-                    }
-                }
-            }
+            apply(record: record, to: &state)
             return state.previousTotalUsage != nil && state.model != nil && state.contextResolved
         }
         if !state.contextResolved, let pending = state.pendingContextTotal {
             state.lastContextTokens = max(0, pending.inputTokens)
         }
         return state
+    }
+
+    private static func apply(record: CodexRecord, to state: inout ResumeState) {
+        if record.type == "turn_context" {
+            applyModel(record, to: &state)
+        } else if let info = tokenCountInfo(record) {
+            applyTokenCount(info, to: &state)
+        }
+    }
+
+    private static func applyModel(_ record: CodexRecord, to state: inout ResumeState) {
+        guard state.model == nil, let name = record.payload?.model, !name.isEmpty else { return }
+        state.model = name
+    }
+
+    private static func tokenCountInfo(_ record: CodexRecord) -> CodexTokenInfo? {
+        guard record.type == "event_msg", record.payload?.type == "token_count" else { return nil }
+        guard let info = record.payload?.info else { return nil }
+        guard info.lastTokenUsage != nil || info.totalTokenUsage != nil else { return nil }
+        return info
+    }
+
+    private static func applyTokenCount(_ info: CodexTokenInfo, to state: inout ResumeState) {
+        if state.previousTotalUsage == nil, let total = info.totalTokenUsage {
+            state.previousTotalUsage = total
+        }
+        if !state.contextResolved {
+            updateContextTokens(from: info, in: &state)
+        }
+    }
+
+    private static func updateContextTokens(from info: CodexTokenInfo, in state: inout ResumeState) {
+        if let pending = state.pendingContextTotal {
+            guard let older = info.totalTokenUsage else { return }
+            state.lastContextTokens = max(0, pending.delta(from: older).inputTokens)
+            state.contextResolved = true
+            state.pendingContextTotal = nil
+        } else if let last = info.lastTokenUsage {
+            state.lastContextTokens = max(0, last.inputTokens)
+            state.contextResolved = true
+        } else if let total = info.totalTokenUsage {
+            state.pendingContextTotal = total
+        }
     }
 
     private func taskComplete(from record: CodexRecord) -> SourceEntry {

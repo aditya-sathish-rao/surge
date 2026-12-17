@@ -42,7 +42,7 @@ final class AppModel {
     private var planner = NotificationPlanner()
     private var observation: Task<Void, Never>?
     private var ticker: Task<Void, Never>?
-    private var panelControllerInstance: PanelController?
+    var panelControllerInstance: PanelController?
 
     private init(clock: @escaping @Sendable () -> Date = { Date() }) {
         self.clock = clock
@@ -245,39 +245,6 @@ final class AppModel {
     func surfaceOpened() {
         let writer = writer
         Task { await writer.noteSurfaceOpened() }
-    }
-
-    // MARK: - Panel and deep links
-
-    func detach(filter: WorkspaceFilter) {
-        panelController.show(filter: filter)
-        surfaceOpened()
-    }
-
-    func togglePanel() {
-        panelController.toggle(filter: .all)
-        surfaceOpened()
-    }
-
-    /// `surge://panel` or `surge://panel?workspace=<uuid>` opens the panel, optionally filtered.
-    func open(_ url: URL) {
-        guard url.scheme?.lowercased() == "surge" else { return }
-        var filter = WorkspaceFilter.all
-        let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        let raw = components?.queryItems?.first(where: { $0.name == "workspace" })?.value
-        if let raw, let id = UUID(uuidString: raw) {
-            filter = .workspace(id)
-        }
-        detach(filter: filter)
-    }
-
-    private var panelController: PanelController {
-        if let panelControllerInstance {
-            return panelControllerInstance
-        }
-        let controller = PanelController(model: self)
-        panelControllerInstance = controller
-        return controller
     }
 
     // MARK: - Store updates

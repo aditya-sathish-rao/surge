@@ -17,10 +17,10 @@ public actor TranscriptTailer: SessionTailing {
         (try? PricingTable.bundled()) ?? PricingTable(models: [:])
 
     private let adapters: [any TranscriptSourceAdapter]
-    private let infoByKind: [TranscriptSourceKind: TranscriptSourceInfo]
     let pricing: PricingTable
     private let clock: @Sendable () -> Date
     let sink = TailerEventSink()
+    let infoByKind: [TranscriptSourceKind: TranscriptSourceInfo]
     private var initialOffsets: [String: UInt64]
     var files: [String: FileState] = [:]
     private var watchers: [String: TranscriptFileWatcher] = [:]
@@ -218,7 +218,9 @@ public actor TranscriptTailer: SessionTailing {
         let age = now.timeIntervalSince(file.modificationDate)
         return age < TailerDefaults.sessionEndedIdleSeconds ? 0 : file.size
     }
+}
 
+extension TranscriptTailer {
     /// Parses complete lines and keeps the unterminated remainder for the next write.
     private func drain(_ state: inout FileState, now: Date) {
         while let newline = state.pending.firstIndex(of: 0x0A) {
@@ -232,24 +234,7 @@ public actor TranscriptTailer: SessionTailing {
     private func process(_ line: Data, state: inout FileState, now: Date) {
         guard !line.isEmpty else { return }
         let entry = state.reader.ingest(line: line, at: now)
-        if let projectPath = entry.projectPath {
-            state.projectPath = projectPath
-        }
-        if let provider = entry.provider {
-            state.provider = provider
-        }
-        if let version = entry.harnessVersion, state.harnessVersion == nil {
-            state.harnessVersion = version
-        }
-        if let contextWindow = entry.modelContextWindow {
-            state.modelContextWindow = contextWindow
-        }
-        if let uuid = entry.messageUUID {
-            messageOwners[uuid] = state.sessionID
-        }
-        if let parentUUID = entry.parentUUID {
-            unresolvedParentUUIDs[state.sessionID] = parentUUID
-        }
+        applyMetadata(from: entry, to: &state)
         guard let turn = entry.turn else { return }
         // A repeated record id is the same write seen twice: branched, resumed or sub-agent work
         // can repeat one. Its tokens and its cost are already counted.
@@ -276,6 +261,15 @@ public actor TranscriptTailer: SessionTailing {
             state: &state,
             occurredAt: occurredAt
         )
+    }
+
+    private func applyMetadata(from entry: SourceEntry, to state: inout FileState) {
+        if let projectPath = entry.projectPath { state.projectPath = projectPath }
+        if let provider = entry.provider { state.provider = provider }
+        if let version = entry.harnessVersion, state.harnessVersion == nil { state.harnessVersion = version }
+        if let contextWindow = entry.modelContextWindow { state.modelContextWindow = contextWindow }
+        if let uuid = entry.messageUUID { messageOwners[uuid] = state.sessionID }
+        if let parentUUID = entry.parentUUID { unresolvedParentUUIDs[state.sessionID] = parentUUID }
     }
 
     private func endIdleSessions(now: Date) {
@@ -390,36 +384,5 @@ extension TranscriptTailer {
         if state.appeared {
             state.appearanceDirty = true
         }
-    }
-
-    /// Offsets to hand to a new tailer so it resumes from the same bytes.
-    public func checkpoints() -> [TailerCheckpoint] {
-        files.keys.sorted().compactMap { path in
-            guard let state = files[path] else { return nil }
-            let pendingBytes = UInt64(state.pending.count)
-            // Resume at the start of an unterminated line so the line is read whole again.
-            let offset = state.offset >= pendingBytes ? state.offset - pendingBytes : 0
-            return TailerCheckpoint(path: path, offset: offset)
-        }
-    }
-
-    /// The session that spawned this sub-agent, or nil for a top-level session.
-    ///
-    /// Nil is also the answer when the session's source cannot supply a parent link, which
-    /// `capabilities(forSession:)` reports. Nothing is inferred from a process or a workspace.
-    public func parentSessionID(forSession sessionID: String) -> String? {
-        state(forSession: sessionID)?.parentSessionID
-    }
-
-    /// What the session's source can supply, or nil when the session is not being tailed.
-    public func capabilities(forSession sessionID: String) -> SourceCapabilities? {
-        guard let state = state(forSession: sessionID) else { return nil }
-        return infoByKind[state.sourceKind]?.capabilities
-    }
-
-    /// The cost recorded for a session, kept split by provenance. Nil when the session is not tailed.
-    public func cost(forSession sessionID: String) -> SessionCost? {
-        guard let state = state(forSession: sessionID) else { return nil }
-        return state.cost.summary(sessionID: state.sessionID, provider: state.provider)
     }
 }

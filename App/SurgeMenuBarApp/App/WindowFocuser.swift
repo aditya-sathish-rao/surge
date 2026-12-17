@@ -18,37 +18,6 @@ enum WindowFocuser {
         "Terminal",
     ]
 
-    private struct HerdrAgentListResponse: Decodable {
-        let result: HerdrAgentListResult?
-    }
-
-    private struct HerdrAgentListResult: Decodable {
-        let agents: [HerdrAgent]?
-    }
-
-    private struct HerdrAgent: Decodable {
-        let paneID: String?
-        let workspaceID: String?
-        let cwd: String?
-        let foregroundCwd: String?
-        let agent: String?
-        let focused: Bool?
-
-        enum CodingKeys: String, CodingKey {
-            case paneID = "pane_id"
-            case workspaceID = "workspace_id"
-            case cwd
-            case foregroundCwd = "foreground_cwd"
-            case agent
-            case focused
-        }
-    }
-
-    private struct ProcessOutput: Sendable {
-        let status: Int32
-        let data: Data
-    }
-
     @discardableResult
     static func focus(harness: HarnessIdentity.Kind?, projectPath: String) async -> Bool {
         if await focusHerdr(harness: harness, projectPath: projectPath) {
@@ -58,10 +27,8 @@ enum WindowFocuser {
         let runningApps = NSWorkspace.shared.runningApplications
         if harness == .antigravity {
             let antigravityApps = userFacingApps(in: runningApps).filter { matches($0, query: "antigravity") }
-            for app in antigravityApps {
-                if await activate(app) {
-                    return true
-                }
+            for app in antigravityApps where await activate(app) {
+                return true
             }
         }
 
@@ -93,17 +60,13 @@ enum WindowFocuser {
         }
         guard let selected = selectHerdrAgent(matching, harness: harness) else { return false }
 
-        if let paneID = selected.paneID, !paneID.isEmpty,
-            let result = await run(executable, arguments: ["agent", "focus", paneID]),
-            result.status == 0
-        {
-            return true
+        if let paneID = selected.paneID, !paneID.isEmpty {
+            let result = await run(executable, arguments: ["agent", "focus", paneID])
+            if result?.status == 0 { return true }
         }
-        if let workspaceID = selected.workspaceID, !workspaceID.isEmpty,
-            let result = await run(executable, arguments: ["workspace", "focus", workspaceID]),
-            result.status == 0
-        {
-            return true
+        if let workspaceID = selected.workspaceID, !workspaceID.isEmpty {
+            let result = await run(executable, arguments: ["workspace", "focus", workspaceID])
+            if result?.status == 0 { return true }
         }
         return false
     }
@@ -155,10 +118,8 @@ enum WindowFocuser {
         let preferred = terminals.first { $0.processIdentifier == frontmostPID } ?? terminals[0]
         var ordered = [preferred]
         ordered.append(contentsOf: terminals.filter { $0.processIdentifier != preferred.processIdentifier })
-        for app in ordered {
-            if await activate(app) {
-                return true
-            }
+        for app in ordered where await activate(app) {
+            return true
         }
         return false
     }
@@ -266,4 +227,35 @@ enum WindowFocuser {
         }
         return false
     }
+}
+
+private struct HerdrAgentListResponse: Decodable {
+    let result: HerdrAgentListResult?
+}
+
+private struct HerdrAgentListResult: Decodable {
+    let agents: [HerdrAgent]?
+}
+
+private struct HerdrAgent: Decodable {
+    let paneID: String?
+    let workspaceID: String?
+    let cwd: String?
+    let foregroundCwd: String?
+    let agent: String?
+    let focused: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case paneID = "pane_id"
+        case workspaceID = "workspace_id"
+        case cwd
+        case foregroundCwd = "foreground_cwd"
+        case agent
+        case focused
+    }
+}
+
+private struct ProcessOutput: Sendable {
+    let status: Int32
+    let data: Data
 }

@@ -23,45 +23,6 @@ public struct DailyTokenLedger: Codable, Sendable, Equatable {
         }
     }
 
-    private struct AgentTokens: Codable, Sendable, Equatable {
-        var input: Int
-        var output: Int
-        var cacheHit: Int
-        var lastSeenAt: Date
-        var isPartialBaseline: Bool
-
-        enum CodingKeys: String, CodingKey {
-            case input
-            case output
-            case cacheHit
-            case lastSeenAt
-            case isPartialBaseline
-        }
-
-        init(
-            input: Int,
-            output: Int,
-            cacheHit: Int,
-            lastSeenAt: Date,
-            isPartialBaseline: Bool = false
-        ) {
-            self.input = input
-            self.output = output
-            self.cacheHit = cacheHit
-            self.lastSeenAt = lastSeenAt
-            self.isPartialBaseline = isPartialBaseline
-        }
-
-        init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            input = try container.decode(Int.self, forKey: .input)
-            output = try container.decode(Int.self, forKey: .output)
-            cacheHit = try container.decode(Int.self, forKey: .cacheHit)
-            lastSeenAt = try container.decode(Date.self, forKey: .lastSeenAt)
-            isPartialBaseline = try container.decodeIfPresent(Bool.self, forKey: .isPartialBaseline) ?? false
-        }
-    }
-
     private var days: [Date: DayTokens]
     private var agentTokens: [String: AgentTokens]
     private var activeAgents: Set<String>
@@ -202,5 +163,45 @@ public struct TokenSummary: Codable, Sendable, Equatable {
         self.today = today
         self.week = week
         self.month = month
+    }
+}
+
+/// One agent's last-seen counters, kept beside the daily buckets so a relaunch books only the increase.
+private struct AgentTokens: Codable, Sendable, Equatable {
+    var input: Int
+    var output: Int
+    var cacheHit: Int
+    var lastSeenAt: Date
+    var isPartialBaseline: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case input
+        case output
+        case cacheHit
+        case lastSeenAt
+        case isPartialBaseline
+    }
+
+    init(
+        input: Int,
+        output: Int,
+        cacheHit: Int,
+        lastSeenAt: Date,
+        isPartialBaseline: Bool = false
+    ) {
+        self.input = input
+        self.output = output
+        self.cacheHit = cacheHit
+        self.lastSeenAt = lastSeenAt
+        self.isPartialBaseline = isPartialBaseline
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        input = try container.decode(Int.self, forKey: .input)
+        output = try container.decode(Int.self, forKey: .output)
+        cacheHit = try container.decode(Int.self, forKey: .cacheHit)
+        lastSeenAt = try container.decode(Date.self, forKey: .lastSeenAt)
+        isPartialBaseline = try container.decodeIfPresent(Bool.self, forKey: .isPartialBaseline) ?? false
     }
 }

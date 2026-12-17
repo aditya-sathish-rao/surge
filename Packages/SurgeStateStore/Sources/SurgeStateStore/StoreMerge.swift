@@ -32,9 +32,7 @@ extension SurgeStateStore {
                 isTopLevel: descriptor.parentSessionID == nil,
                 harness: descriptor.harness
             )
-        if let harness = descriptor.harness {
-            agent.harness = harness
-        }
+        if let harness = descriptor.harness { agent.harness = harness }
         agent.countsFromStart = descriptor.countsFromStart
         // A sub-agent transcript names its parent, so it is never a peer of the session that
         // spawned it even when it was tailed first.
@@ -56,11 +54,7 @@ extension SurgeStateStore {
             maxContextWindow: contextWindow
         )
         fillContextWindowIfNeeded(&agent)
-        if let previous,
-            agent.provider != previous.provider
-                || agent.modelName != previous.modelName
-                || agent.harness?.kind != previous.harness?.kind
-        {
+        if let previous, attributionChanged(from: previous, to: agent) {
             agent.attribution = nil
         }
         if let existing, existing.projectPath != descriptor.projectPath {
@@ -105,12 +99,7 @@ extension SurgeStateStore {
         let providerChanged = turn.provider != nil && agent.provider != previousProvider
         let modelChanged = agent.modelName != previousModelName
         if providerChanged || modelChanged {
-            agent.attribution = nil
-            replace(agent, at: location.projectPath)
-            resolveAttributionIfNeeded(forAgentID: turn.sessionID)
-            if let refreshed = agentLocation(forID: turn.sessionID) {
-                agent = refreshed.agent
-            }
+            _ = reattribute(&agent, at: location.projectPath, agentID: turn.sessionID)
         }
         agent.inputTokens += turn.inputTokens
         agent.outputTokens += turn.outputTokens
@@ -164,9 +153,7 @@ extension SurgeStateStore {
                 harness: descriptor.harness
                     ?? HarnessIdentity(kind: .generic, sessionID: descriptor.id, transport: .proxy)
             )
-        if descriptor.occurredAt >= agent.phaseChangedAt {
-            agent.parentSessionID = descriptor.parentSessionID
-        }
+        if descriptor.occurredAt >= agent.phaseChangedAt { agent.parentSessionID = descriptor.parentSessionID }
         if let fingerprint = descriptor.keyFingerprint, agent.keyFingerprint != fingerprint {
             agent.keyFingerprint = fingerprint
             agent.attribution = nil
@@ -185,11 +172,7 @@ extension SurgeStateStore {
             maxContextWindow: workerWindow
         )
         fillContextWindowIfNeeded(&agent)
-        if let previous,
-            agent.provider != previous.provider
-                || agent.modelName != previous.modelName
-                || agent.harness?.kind != previous.harness?.kind
-        {
+        if let previous, attributionChanged(from: previous, to: agent) {
             agent.attribution = nil
         }
         if let existing, existing.projectPath != descriptor.projectPath {
@@ -227,13 +210,7 @@ extension SurgeStateStore {
         let providerChanged = agent.provider != previousProvider
         let modelChanged = agent.modelName != previousModelName
         if providerChanged || modelChanged || agent.attribution == nil {
-            if providerChanged || modelChanged {
-                agent.attribution = nil
-            }
-            replace(agent, at: current.projectPath)
-            resolveAttributionIfNeeded(forAgentID: usage.workerID)
-            guard let refreshed = agentLocation(forID: usage.workerID) else { return }
-            agent = refreshed.agent
+            guard reattribute(&agent, at: current.projectPath, agentID: usage.workerID) else { return }
         }
         agent.inputTokens += usage.inputTokens
         agent.outputTokens += usage.outputTokens
@@ -276,6 +253,23 @@ extension SurgeStateStore {
     }
 
     // MARK: - Records
+
+    private func attributionChanged(from previous: AgentRecord, to agent: AgentRecord) -> Bool {
+        agent.provider != previous.provider
+            || agent.modelName != previous.modelName
+            || agent.harness?.kind != previous.harness?.kind
+    }
+
+    /// Clears the old attribution, refreshes it and reports whether the agent is still present.
+    @discardableResult
+    private func reattribute(_ agent: inout AgentRecord, at projectPath: String, agentID: String) -> Bool {
+        agent.attribution = nil
+        replace(agent, at: projectPath)
+        resolveAttributionIfNeeded(forAgentID: agentID)
+        guard let refreshed = agentLocation(forID: agentID) else { return false }
+        agent = refreshed.agent
+        return true
+    }
 
     private func fillContextWindowIfNeeded(_ agent: inout AgentRecord) {
         if agent.maxContextWindow == 0 {
