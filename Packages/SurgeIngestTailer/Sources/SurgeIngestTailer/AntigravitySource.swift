@@ -85,7 +85,11 @@ struct AntigravityReader: TranscriptFileReader {
         guard let record = try? JSONDecoder().decode(AntigravityRecord.self, from: line) else {
             return SourceEntry()
         }
-        guard let model = record.model, !model.isEmpty else {
+        guard
+            record.source == "MODEL",
+            let model = record.model,
+            !model.isEmpty
+        else {
             return SourceEntry(projectPath: "Antigravity")
         }
 

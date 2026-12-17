@@ -298,7 +298,7 @@ struct AntigravityTailerTests {
                 "not valid json",
                 antigravityLine(
                     stepIndex: 1, source: "USER", type: "USER_INPUT",
-                    model: nil, inputTokens: 0, cacheReadTokens: 0, outputTokens: 0
+                    model: "gemini-4-hydrogen-medium", inputTokens: 150, cacheReadTokens: 0, outputTokens: 20
                 ),
                 antigravityLine(
                     stepIndex: 2, source: "MODEL", type: "CHECKPOINT",
