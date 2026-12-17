@@ -1,15 +1,10 @@
 import Foundation
 import SurgeCore
 
-/// The menu bar item's readout and the sentence VoiceOver reads in its place.
+/// The menu bar item's glyph and the sentence VoiceOver speaks for it.
 ///
-/// The PRD wins over the design file here: the copy is the short text form, for example
-/// "1 Orch, 2 Workers, $1.42", not a single number.
-///
-/// The bar carries the amount alone. The words that say how a figure was worked out ("est.",
-/// "derived", "quota") are jargon with no room to explain themselves in a menu bar, and the number
-/// a person wants at a glance is the amount. The popover shows the figure with its label and a
-/// sentence that says what the label means.
+/// The bar shows one template glyph. The PRD's short text form, for example "1 Orch, 2 Workers,
+/// $1.42", is carried in the accessibility label so the counts and spend are still spoken.
 struct MenuBarReadout: Equatable {
     let orchestrators: Int
     let workers: Int
@@ -26,21 +21,7 @@ struct MenuBarReadout: Equatable {
     /// A different shape rather than a different colour, so the alarm survives Differentiate
     /// Without Color and the template drawing the menu bar applies to it.
     var symbolName: String {
-        needsYou ? "exclamationmark.triangle.fill" : "bolt.circle.fill"
-    }
-
-    /// The whole label: the counts, the spend, and how many agents need the user in front of them.
-    /// Nil when there is nothing worth saying, so the item stays a bare glyph.
-    var text: String? {
-        guard
-            let summary = SurgeFormatting.menuBarSummary(
-                orchestrators: orchestrators,
-                workers: workers,
-                spend: spend
-            )
-        else { return nil }
-        guard needsYou else { return summary }
-        return "\(attentionCount) · \(summary)"
+        needsYou ? "exclamationmark.triangle.fill" : "bolt.fill"
     }
 
     private var showsSpend: Bool {

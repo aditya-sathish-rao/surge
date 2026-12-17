@@ -88,6 +88,49 @@ struct SpendLedgerTests {
         #expect(abs(ledger.todayPoint(at: now).spend(for: .deepseek) - 0.58) < delta)
     }
 
+    @Test func balancesAreMeasuredPerAccountIDNotPerProvider() throws {
+        let standard = try #require(BillingAccount.standard.first { $0.id == "deepseek" })
+        let named = BillingAccount(
+            id: "deepseek-work",
+            family: .deepseek,
+            credentialRef: "deepseek-work",
+            authority: .balanceDerived,
+            keyFingerprint: "abc123"
+        )
+        let standardRow = AccountBalance(provider: "deepseek", amountUSD: 12.40, lastPolledAt: now)
+        let namedRow = AccountBalance(
+            provider: "deepseek",
+            amountUSD: 5.00,
+            lastPolledAt: now,
+            accountID: "deepseek-work",
+            displayName: "DeepSeek Work"
+        )
+        let seed = SurgeSnapshot(
+            generatedAt: now.addingTimeInterval(-600),
+            workspaces: [],
+            balances: [standardRow, namedRow],
+            dailySpend: []
+        )
+        var ledger = DailySpendLedger(seed: seed, accounts: [standard, named], calendar: calendar)
+
+        // A poll with both rows unchanged must not look like movement between same-provider keys.
+        ledger.record(workspaces: [], balances: [standardRow, namedRow], at: now)
+        #expect(ledger.todayTotal(at: now) == 0)
+
+        // Only the named account dropped, so the drop belongs to it and is counted once.
+        let droppedNamed = AccountBalance(
+            provider: "deepseek",
+            amountUSD: 4.60,
+            lastPolledAt: now.addingTimeInterval(60),
+            accountID: "deepseek-work",
+            displayName: "DeepSeek Work"
+        )
+        ledger.record(workspaces: [], balances: [standardRow, droppedNamed], at: now)
+        #expect(abs(ledger.todayTotal(at: now) - 0.40) < delta)
+        #expect(ledger.todaySource(at: now) == .balanceDerived)
+        #expect(abs(ledger.todayPoint(at: now).spend(for: .deepseek) - 0.40) < delta)
+    }
+
     @Test func aTopUpIsMoneyAddedAndNeverSpend() {
         let seed = SurgeSnapshot(
             generatedAt: now.addingTimeInterval(-600),

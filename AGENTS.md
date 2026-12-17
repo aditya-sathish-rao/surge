@@ -7,7 +7,7 @@ Surge is a native macOS 14+ menu bar app and desktop widget that monitors coding
 - `docs/` is read-only. Never create, edit, rename, move or delete anything in it: the PRD, the TRD, the design file or the blueprint. This applies to every agent and every tool, including shell commands.
 - Before starting work, read the parts of `docs/Surge_PRD.docx` and `docs/Surge_TRD.docx` that cover the task. Build what they say.
 - If the documents are unclear, contradict each other, or you think they are wrong, stop and ask the user. Do not guess and do not write your own decision into the repo.
-- Precedence when documents disagree: the PRD v1.0 wins on every conflict. The TRD decides architecture where the PRD is silent. `docs/surge-design-system.html` (v0.2) is the only design reference: follow it for visuals, spacing, typography, colour, the Fuse, motion, accessibility and writing, but where it disagrees with the PRD, follow the PRD. Known case: the menu bar shows the short text readout from the PRD, not one number.
+- Precedence when documents disagree: the PRD v1.0 wins on every conflict. The TRD decides architecture where the PRD is silent. `docs/surge-design-system.html` (v0.2) is the only design reference: follow it for visuals, spacing, typography, colour, the Fuse, motion, accessibility and writing, but where it disagrees with the PRD, follow the PRD. Known case: the menu bar shows one compact template glyph, with the PRD short text readout carried in its accessibility label.
 - The target is macOS 14 or later with Swift 6. Do not add iOS, iPadOS or watchOS targets.
 - Until the MVP, development is local only: no Apple ID, no signing identity, no App Group entitlement. Do not add anything that needs a developer team.
 
@@ -19,7 +19,7 @@ Decisions already made by the user. Do not reopen them:
 
 - The PRD v1.0 wins on every conflict with the TRD or the design file.
 - `docs/surge-design-system.html` (v0.2) is the only design reference. There is no other version.
-- The menu bar shows the PRD's short text readout (for example "1 Orch, 2 Workers, $1.42"), not a single number.
+- The menu bar shows one compact template glyph (`exclamationmark.triangle.fill` when any agent needs the user, otherwise `bolt.fill`); the PRD's short text readout (for example "1 Orch, 2 Workers, $1.42") is its accessibility label.
 - Surge is read-only. No Nudge Agent button, no action on any agent, no budget, no overall balance, no Claude plan gauges.
 - One widget, "Surge", in Small, Medium and Large. Cards are dark in both appearances.
 - Beausite Classic needs a licence, so the app and the widget ship Geist. The family names come from the design tokens in `SurgeCore`, and `README.md` points at those tokens rather than restating them.

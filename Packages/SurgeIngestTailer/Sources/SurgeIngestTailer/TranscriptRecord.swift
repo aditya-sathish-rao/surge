@@ -85,7 +85,7 @@ struct TranscriptRecord: Decodable {
                 cacheReadTokens: usage.cacheReadInputTokens ?? 0,
                 cacheCreationTokens: usage.cacheCreationInputTokens ?? 0,
                 occurredAt: timestamp.flatMap(TranscriptTimestamp.parse),
-                awaitsUser: message.stopReason == "end_turn"
+                awaitsUser: message.stopReason == "end_turn" && isSidechain != true
             ),
             harnessCostUSD: nil
         )

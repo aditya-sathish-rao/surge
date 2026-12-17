@@ -196,6 +196,47 @@ struct CostSourceTests {
         #expect(tree.spendFigure == nil)
     }
 
+    @Test func aSourceReportedContextWindowSurvivesTurnsAndFollowsChanges() async throws {
+        let clock = TestClock(StoreFixture.referenceDate)
+        let pipelines = StoreFixture.pipelines(clock: clock)
+        let descriptor = SessionDescriptor(
+            id: "codex-session",
+            projectPath: StoreFixture.projectPath,
+            provider: "openai",
+            modelName: "gpt-5-codex",
+            maxContextWindow: 272_000,
+            occurredAt: StoreFixture.date(0),
+            harness: HarnessIdentity(kind: .codex, sessionID: "codex-session", transport: .jsonl)
+        )
+        await pipelines.store.apply(.sessionAppeared(descriptor))
+        await pipelines.store.apply(
+            .turnAppended(
+                StoreFixture.turn(
+                    "codex-session",
+                    model: "gpt-5-codex",
+                    input: 1_000,
+                    at: 1
+                )
+            )
+        )
+        var agent = try #require(agents(in: await pipelines.store.tree).first)
+        #expect(agent.maxContextWindow == 272_000)
+
+        await pipelines.store.apply(
+            .turnAppended(
+                StoreFixture.turn(
+                    "codex-session",
+                    model: "gpt-5-codex",
+                    input: 1_000,
+                    at: 2,
+                    maxContextWindow: 300_000
+                )
+            )
+        )
+        agent = try #require(agents(in: await pipelines.store.tree).first)
+        #expect(agent.maxContextWindow == 300_000)
+    }
+
     @Test func theProvidersModelListReplacesASmallerBundledWindow() async throws {
         let clock = TestClock(StoreFixture.referenceDate)
         let pipelines = StoreFixture.pipelines(clock: clock)

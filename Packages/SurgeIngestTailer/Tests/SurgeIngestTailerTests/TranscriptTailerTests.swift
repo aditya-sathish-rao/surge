@@ -161,6 +161,35 @@ private func makeTailer(
     await tailer.shutdown()
 }
 
+@Test func resumedSessionWithHugeFirstLineKeepsItsProjectPath() async throws {
+    let fixture = try TailerFixture()
+    defer { fixture.remove() }
+    let url = fixture.sessionURL(session: "session-big")
+    let padding = String(repeating: "x", count: 70_000)
+    let header = "{\"type\":\"user\",\"cwd\":\"/Users/dev/huge\",\"padding\":\"\(padding)\"}"
+    let oldTurn = try TranscriptFixtures.turn(TurnFixture(input: 10, output: 2))
+    try fixture.append(header + "\n" + oldTurn + "\n", to: url)
+    let oldDate = fixture.clock.now()
+        .addingTimeInterval(-TailerDefaults.sessionEndedIdleSeconds - 60)
+    try FileManager.default.setAttributes([.modificationDate: oldDate], ofItemAtPath: url.path)
+
+    let tailer = makeTailer(fixture)
+    let recorder = EventRecorder(tailer.events())
+    await tailer.refresh()
+
+    let newTurn = try TranscriptFixtures.turn(
+        TurnFixture(cwd: "", input: 5, output: 1, timestamp: "2026-11-18T10:00:05.000Z")
+    )
+    try fixture.append(newTurn + "\n", to: url)
+    await tailer.refresh()
+
+    let events = await recorder.wait(forCount: 2)
+    let descriptor = try #require(appeared(in: events).first)
+    #expect(descriptor.projectPath == "/Users/dev/huge")
+    #expect(turns(in: events).map(\.inputTokens) == [5])
+    await tailer.shutdown()
+}
+
 @Test func truncatedFileResetsTheOffsetAndReadsTheNewContent() async throws {
     let fixture = try TailerFixture()
     defer { fixture.remove() }

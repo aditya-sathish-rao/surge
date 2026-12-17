@@ -158,13 +158,16 @@ public actor TranscriptTailer: SessionTailing {
         var harnessVersion: String?
         // Sessions resumed from EOF or a checkpoint skip line 1, where pi and Codex record `cwd`.
         // Seed metadata from the first line without emitting any turn.
-        if offset > 0, let headerLine = Self.firstLine(of: file.url) {
-            let entry = reader.ingest(line: headerLine, at: now)
-            projectPath = entry.projectPath
-            if let entryProvider = entry.provider {
-                provider = entryProvider
+        if offset > 0 {
+            reader.prepareForResume()
+            if let headerLine = Self.firstLine(of: file.url) {
+                let entry = reader.ingest(line: headerLine, at: now)
+                projectPath = entry.projectPath
+                if let entryProvider = entry.provider {
+                    provider = entryProvider
+                }
+                harnessVersion = entry.harnessVersion
             }
-            harnessVersion = entry.harnessVersion
         }
         return FileState(
             sourceKind: adapter.info.kind,
@@ -184,16 +187,25 @@ public actor TranscriptTailer: SessionTailing {
             ended: false,
             lastActivity: min(file.modificationDate, now),
             cost: SessionCostAccumulator(),
-            seenEventIDs: []
+            seenEventIDs: [],
+            countsFromStart: offset == 0
         )
     }
 
     private static func firstLine(of url: URL) -> Data? {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
-        guard let chunk = try? handle.read(upToCount: 65_536), !chunk.isEmpty else { return nil }
-        guard let newline = chunk.firstIndex(of: 0x0A) else { return chunk }
-        return Data(chunk[chunk.startIndex..<newline])
+        var line = Data()
+        while true {
+            guard let chunk = try? handle.read(upToCount: 65_536), !chunk.isEmpty else {
+                return line.isEmpty ? nil : line
+            }
+            if let newline = chunk.firstIndex(of: 0x0A) {
+                line.append(chunk[chunk.startIndex..<newline])
+                return line
+            }
+            line.append(chunk)
+        }
     }
 
     /// A recently written transcript is read from the start so its first turn is visible at
@@ -330,7 +342,8 @@ extension TranscriptTailer {
                     turnProviderReportedUSD: turn.cost.providerReportedUSD,
                     turnHarnessReportedUSD: turn.cost.harnessReportedUSD,
                     provider: provider,
-                    awaitsUser: turn.awaitsUser
+                    awaitsUser: turn.awaitsUser && state.parentSessionID == nil,
+                    maxContextWindow: turn.maxContextWindow
                 )
             )
         )

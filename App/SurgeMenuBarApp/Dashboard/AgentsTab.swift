@@ -14,9 +14,16 @@ struct AgentsTab: View {
     @Environment(\.colorSchemeContrast) private var systemContrast
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
+    private var effectiveFilter: WorkspaceFilter {
+        guard case .workspace(let id) = filter,
+            model.storeModel.workspaces.contains(where: { $0.id == id })
+        else { return .all }
+        return filter
+    }
+
     private var workspaces: [WorkspaceRow] {
         let rows = model.storeModel.workspaces
-        guard case .workspace(let id) = filter else { return rows }
+        guard case .workspace(let id) = effectiveFilter else { return rows }
         return rows.filter { $0.id == id }
     }
 
@@ -36,7 +43,13 @@ struct AgentsTab: View {
     private var treeCard: some View {
         SurgeCard {
             VStack(alignment: .leading, spacing: SurgeSpacing.space2) {
-                WorkspaceChips(workspaces: model.workspaces, selection: $filter)
+                WorkspaceChips(
+                    workspaces: model.workspaces,
+                    selection: Binding(
+                        get: { effectiveFilter },
+                        set: { filter = $0 }
+                    )
+                )
                 ForEach(workspaces) { row in
                     workspaceSection(row)
                 }
@@ -208,21 +221,23 @@ private struct AgentRowItem: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: SurgeSpacing.space1) {
-                AgentRow(presentation)
-                    .contentShape(Rectangle())
-                    .onTapGesture { toggleExpanded() }
-                    .focusable()
-                    .focusEffectDisabled()
-                    .onKeyPress(.return) {
-                        toggleExpanded()
-                        return .handled
-                    }
-                    .onKeyPress(.space) {
-                        toggleExpanded()
-                        return .handled
-                    }
-                jumpToWindowButton
+            AgentRow(
+                presentation,
+                onJumpToWindow: {
+                    WindowFocuser.focus(harness: agent.harness?.kind, projectPath: workspace.projectPath)
+                }
+            )
+            .contentShape(Rectangle())
+            .onTapGesture { toggleExpanded() }
+            .focusable()
+            .focusEffectDisabled()
+            .onKeyPress(.return) {
+                toggleExpanded()
+                return .handled
+            }
+            .onKeyPress(.space) {
+                toggleExpanded()
+                return .handled
             }
             .contextMenu { menuItems }
             if isExpanded {
@@ -262,25 +277,6 @@ private struct AgentRowItem: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
         }
-    }
-
-    private var jumpToWindowButton: some View {
-        Button {
-            WindowFocuser.focus(harness: agent.harness?.kind, projectPath: workspace.projectPath)
-        } label: {
-            Image(systemName: "arrow.up.forward.app")
-                .font(SurgeTypography.meta)
-                .foregroundStyle(
-                    agent.status.needsYou
-                        ? SurgeColors.caution
-                        : SurgeInk.tertiary(for: colorScheme, contrast: systemContrast)
-                )
-                .frame(width: 28, height: 28)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help("Jump to window")
-        .accessibilityLabel("Jump to \(presentation.modelName) window")
     }
 
     @ViewBuilder

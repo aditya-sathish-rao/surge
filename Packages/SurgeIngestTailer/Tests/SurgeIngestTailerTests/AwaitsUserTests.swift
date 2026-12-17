@@ -38,6 +38,76 @@ struct AwaitsUserTests {
         await tailer.shutdown()
     }
 
+    @Test func claudeCodeSubagentTranscriptNeverAwaitsUser() async throws {
+        let fixture = try TailerFixture()
+        defer { fixture.remove() }
+        let parent = "parent-session"
+        let parentTurn = try TranscriptFixtures.turn(
+            TurnFixture(session: parent, input: 10, output: 2, stopReason: "end_turn")
+        )
+        let subagentTurn = try TranscriptFixtures.turn(
+            TurnFixture(
+                session: parent,
+                input: 4,
+                output: 1,
+                timestamp: "2026-11-18T10:00:05.000Z",
+                stopReason: "end_turn"
+            )
+        )
+        try fixture.append(parentTurn + "\n", to: fixture.sessionURL(session: parent))
+        try fixture.append(
+            subagentTurn + "\n",
+            to: fixture.subagentURL(agent: "child", parent: parent)
+        )
+
+        let tailer = TranscriptTailer(
+            sources: [.claudeCode(root: fixture.root)],
+            clock: { fixture.clock.now() }
+        )
+        let recorder = EventRecorder(tailer.events())
+        await tailer.refresh()
+
+        let events = await recorder.wait(forCount: 4)
+        let turns = turns(in: events)
+        #expect(turns.first { $0.sessionID == parent }?.awaitsUser == true)
+        #expect(turns.first { $0.sessionID == "agent-child" }?.awaitsUser == false)
+        await tailer.shutdown()
+    }
+
+    @Test func claudeCodeSidechainRecordNeverAwaitsUser() async throws {
+        let fixture = try TailerFixture()
+        defer { fixture.remove() }
+        let url = fixture.sessionURL(session: "session-1")
+        let parentTurn = try TranscriptFixtures.turn(
+            TurnFixture(input: 10, output: 2, uuid: "turn-1", stopReason: "tool_use")
+        )
+        let sidechainTurn = try TranscriptFixtures.turn(
+            TurnFixture(
+                input: 20,
+                output: 4,
+                timestamp: "2026-11-18T10:00:05.000Z",
+                uuid: "turn-2",
+                parentUuid: "turn-1",
+                isSidechain: true,
+                stopReason: "end_turn"
+            )
+        )
+        try fixture.append(parentTurn + "\n" + sidechainTurn + "\n", to: url)
+
+        let tailer = TranscriptTailer(
+            sources: [.claudeCode(root: fixture.root)],
+            clock: { fixture.clock.now() }
+        )
+        let recorder = EventRecorder(tailer.events())
+        await tailer.refresh()
+
+        let events = await recorder.wait(forCount: 3)
+        let turns = turns(in: events)
+        #expect(turns.count == 2)
+        #expect(turns.allSatisfy { $0.awaitsUser == false })
+        await tailer.shutdown()
+    }
+
     @Test func codexTaskCompleteEmitsAwaitsUserTurnWithoutDecodingContent() async throws {
         let fixture = try TailerFixture()
         defer { fixture.remove() }

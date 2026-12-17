@@ -52,7 +52,7 @@ public struct DailySpendLedger: Equatable {
     /// The last amount each account reported, so a drop is measured from the balance this ledger
     /// last saw rather than from nothing.
     private var lastBalanceUSD: [String: Double]
-    private let balanceDerivedAccounts: [String: BillingAccount]
+    private var balanceDerivedAccounts: [String: BillingAccount]
     private let calendar: Calendar
 
     /// - Parameters:
@@ -95,12 +95,22 @@ public struct DailySpendLedger: Equatable {
                 }
             }
             for balance in seed.balances {
-                lastBalanceUSD[balance.provider] = balance.amountUSD
+                if let amount = balance.amountUSD {
+                    lastBalanceUSD[balance.id] = amount
+                }
             }
         }
         self.days = days
         self.agentCosts = agentCosts
         self.lastBalanceUSD = lastBalanceUSD
+    }
+
+    /// Replaces the account table when Settings adds or removes an account.
+    public mutating func updateAccounts(_ accounts: [BillingAccount]) {
+        balanceDerivedAccounts = Dictionary(
+            accounts.filter { $0.authority == .balanceDerived }.map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
     }
 
     /// Books what the live rows have added since the last call, then measures any balance movement.
@@ -175,9 +185,9 @@ public struct DailySpendLedger: Equatable {
     private mutating func observe(_ balances: [AccountBalance], on day: Date) {
         for balance in balances {
             guard balance.quotaWindow == nil, let amount = balance.amountUSD else { continue }
-            let previous = lastBalanceUSD[balance.provider]
-            lastBalanceUSD[balance.provider] = amount
-            guard let account = balanceDerivedAccounts[balance.provider],
+            let previous = lastBalanceUSD[balance.id]
+            lastBalanceUSD[balance.id] = amount
+            guard let account = balanceDerivedAccounts[balance.id],
                 let movement = SpendAttribution.movement(
                     provider: account.family,
                     previousUSD: previous,

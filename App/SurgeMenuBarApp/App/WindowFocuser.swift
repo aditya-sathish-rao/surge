@@ -25,7 +25,7 @@ enum WindowFocuser {
 
         switch harness {
         case .antigravity:
-            if let app = runningApps.first(where: { matches($0, query: "antigravity") }), app.activate() {
+            if let app = runningApps.first(where: { matches($0, query: "antigravity") }), activate(app) {
                 return true
             }
         case .claudeCode, .codex, .piAgent, .opencode, .generic, nil:
@@ -36,7 +36,7 @@ enum WindowFocuser {
             return true
         }
 
-        guard FileManager.default.fileExists(atPath: projectPath) else {
+        guard !projectPath.isEmpty, FileManager.default.fileExists(atPath: projectPath) else {
             return false
         }
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: projectPath)])
@@ -62,13 +62,29 @@ enum WindowFocuser {
             windowTitles(for: app).contains { $0.localizedCaseInsensitiveContains(projectName) }
         }
         if !projectName.isEmpty, let app = titled {
-            return app.activate()
+            return activate(app)
         }
         if terminals.count == 1 {
-            return terminals[0].activate()
+            return activate(terminals[0])
         }
         _ = harness
         return false
+    }
+
+    /// Brings a running app to the foreground from an accessory menu bar app. LaunchServices
+    /// activates the existing instance without spawning another, and the cooperative yield lets
+    /// macOS hand activation over cleanly.
+    private static func activate(_ app: NSRunningApplication) -> Bool {
+        if let url = app.bundleURL {
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.activates = true
+            configuration.createsNewApplicationInstance = false
+            configuration.promptsUserIfNeeded = false
+            configuration.addsToRecentItems = false
+            NSWorkspace.shared.openApplication(at: url, configuration: configuration, completionHandler: nil)
+        }
+        NSApplication.shared.yieldActivation(to: app)
+        return app.activate(from: NSRunningApplication.current, options: [.activateAllWindows])
     }
 
     private static func windowTitles(for app: NSRunningApplication) -> [String] {

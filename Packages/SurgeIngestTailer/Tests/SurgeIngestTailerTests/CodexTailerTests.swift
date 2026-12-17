@@ -173,6 +173,85 @@ private let codexSessionID = "0196a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
     await tailer.shutdown()
 }
 
+@Test func codexPropagatesMidSessionContextWindowChangesOnTurns() async throws {
+    let fixture = try TailerFixture()
+    defer { fixture.remove() }
+    let url = fixture.codexSessionURL(session: codexSessionID)
+    let lines = try [
+        CodexFixtures.sessionMeta(),
+        CodexFixtures.turnContext(model: "gpt-5-codex"),
+        CodexFixtures.tokenCount(
+            last: CodexFixtures.usage(input: 100, output: 20),
+            modelContextWindow: 272_000
+        ),
+        CodexFixtures.tokenCount(
+            last: CodexFixtures.usage(input: 200, output: 40),
+            modelContextWindow: 300_000,
+            timestamp: CodexFixtures.secondTimestamp
+        ),
+    ].joined(separator: "\n")
+    try fixture.append(lines + "\n", to: url)
+
+    let tailer = makeCodexTailer(fixture)
+    let recorder = EventRecorder(tailer.events())
+    await tailer.refresh()
+
+    let events = await recorder.wait(forCount: 3)
+    let turns = turns(in: events)
+    #expect(turns.map(\.maxContextWindow) == [272_000, 300_000])
+    await tailer.shutdown()
+}
+
+@Test func codexResumeTreatsTheFirstTotalOnlyTokenCountAsItsBaseline() async throws {
+    let fixture = try TailerFixture()
+    defer { fixture.remove() }
+    let url = fixture.codexSessionURL(session: codexSessionID)
+    let opening = try [
+        CodexFixtures.sessionMeta(),
+        CodexFixtures.turnContext(model: "gpt-5-codex"),
+        CodexFixtures.tokenCount(
+            total: CodexFixtures.usage(input: 10_000, cached: 2_000, output: 1_000, reasoning: 100)
+        ),
+    ].joined(separator: "\n")
+    try fixture.append(opening + "\n", to: url)
+
+    let first = makeCodexTailer(fixture)
+    let firstRecorder = EventRecorder(first.events())
+    await first.refresh()
+    let initial = await firstRecorder.wait(forCount: 2)
+    #expect(turns(in: initial).count == 1)
+    let checkpoints = await first.checkpoints()
+    await first.shutdown()
+
+    let appended = try [
+        CodexFixtures.turnContext(model: "gpt-5-codex", timestamp: CodexFixtures.secondTimestamp),
+        CodexFixtures.tokenCount(
+            total: CodexFixtures.usage(input: 10_500, cached: 2_100, output: 1_050, reasoning: 120),
+            timestamp: CodexFixtures.secondTimestamp
+        ),
+    ].joined(separator: "\n")
+    try fixture.append(appended + "\n", to: url)
+
+    let second = makeCodexTailer(fixture, checkpoints: checkpoints)
+    let secondRecorder = EventRecorder(second.events())
+    await second.refresh()
+
+    try fixture.append(
+        try CodexFixtures.tokenCount(
+            total: CodexFixtures.usage(input: 10_700, cached: 2_150, output: 1_100, reasoning: 130),
+            timestamp: CodexFixtures.thirdTimestamp
+        ) + "\n",
+        to: url
+    )
+    await second.refresh()
+    let later = await secondRecorder.wait(forCount: 2)
+    let laterTurns = turns(in: later)
+    #expect(laterTurns.count == 1)
+    #expect(laterTurns.first?.inputTokens == 200)
+    #expect(laterTurns.first?.outputTokens == 50)
+    await second.shutdown()
+}
+
 @Test func codexDeduplicatesRepeatedTotalTokenUsageSnapshots() async throws {
     let fixture = try TailerFixture()
     defer { fixture.remove() }

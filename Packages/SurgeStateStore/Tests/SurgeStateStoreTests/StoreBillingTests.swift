@@ -296,6 +296,86 @@ struct StoreBillingTests {
         #expect(openRouter.costSource != .balanceDerived)
     }
 
+    @Test func aNamedKeyFingerprintAttributesProxyWorkersAndUsage() async throws {
+        let clock = TestClock(StoreFixture.referenceDate)
+        let named = BillingAccount(
+            id: "deepseek-work",
+            family: .deepseek,
+            credentialRef: "deepseek-work",
+            authority: .balanceDerived,
+            keyFingerprint: "abcdef0123456789"
+        )
+        let billing = BillingConfiguration(accounts: BillingAccount.standard + [named])
+        let pipelines = StoreFixture.pipelines(clock: clock, billing: billing)
+
+        let descriptor = WorkerDescriptor(
+            id: "worker-1",
+            provider: "deepseek",
+            modelName: "deepseek-chat",
+            projectPath: StoreFixture.projectPath,
+            parentSessionID: nil,
+            occurredAt: StoreFixture.date(0),
+            keyFingerprint: "abcdef0123456789"
+        )
+        await pipelines.store.apply(.workerAppeared(descriptor))
+        var node = try #require(agent("worker-1", in: await pipelines.store.tree))
+        #expect(node.billingAccount?.id == "deepseek-work")
+
+        let usage = ProxyUsage(
+            workerID: "worker-1",
+            provider: "deepseek",
+            modelName: "deepseek-chat",
+            inputTokens: 1_000,
+            outputTokens: 100,
+            cacheHitTokens: 0,
+            currentContextTokens: 1_000,
+            occurredAt: StoreFixture.date(1),
+            keyFingerprint: "abcdef0123456789"
+        )
+        await pipelines.store.apply(.usage(usage))
+        node = try #require(agent("worker-1", in: await pipelines.store.tree))
+        #expect(node.billingAccount?.id == "deepseek-work")
+    }
+
+    @Test func aUsageFingerprintAttributesAWorkerThatArrivedWithoutOne() async throws {
+        let clock = TestClock(StoreFixture.referenceDate)
+        let named = BillingAccount(
+            id: "openrouter-workers",
+            family: .openrouter,
+            credentialRef: "openrouter-workers",
+            authority: .providerReported,
+            keyFingerprint: "fedcba9876543210"
+        )
+        let pipelines = StoreFixture.pipelines(
+            clock: clock,
+            billing: BillingConfiguration(accounts: BillingAccount.standard + [named])
+        )
+
+        await pipelines.store.apply(
+            .workerAppeared(
+                StoreFixture.worker("worker-1", model: "deepseek-chat", provider: "deepseek")
+            )
+        )
+        await pipelines.store.apply(
+            .usage(
+                ProxyUsage(
+                    workerID: "worker-1",
+                    provider: "deepseek",
+                    modelName: "deepseek-chat",
+                    inputTokens: 500,
+                    outputTokens: 50,
+                    cacheHitTokens: 0,
+                    currentContextTokens: 500,
+                    occurredAt: StoreFixture.date(1),
+                    keyFingerprint: "fedcba9876543210"
+                )
+            )
+        )
+
+        let node = try #require(agent("worker-1", in: await pipelines.store.tree))
+        #expect(node.billingAccount?.id == "openrouter-workers")
+    }
+
     @Test func changingTheBindingReResolvesTheSessionsAlreadyOnScreen() async throws {
         let clock = TestClock(StoreFixture.referenceDate)
         let pipelines = StoreFixture.pipelines(clock: clock)

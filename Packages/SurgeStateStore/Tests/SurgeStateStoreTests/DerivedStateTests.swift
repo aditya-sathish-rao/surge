@@ -253,6 +253,28 @@ struct DerivedStateTests {
         #expect(tree.balanceLevel(forProvider: "unknown") == nil)
     }
 
+    @Test func providerLevelUsesTheStandardAccountNotASameProviderNamedKey() async {
+        let clock = TestClock(StoreFixture.referenceDate)
+        let harness = StoreFixture.pipelines(clock: clock)
+
+        await harness.store.apply(.loaded(StoreFixture.balance("deepseek", amount: 12.40)))
+        await harness.store.apply(
+            .loaded(
+                AccountBalance(
+                    provider: "deepseek",
+                    amountUSD: 0.10,
+                    lastPolledAt: StoreFixture.referenceDate,
+                    accountID: "deepseek-work",
+                    displayName: "DeepSeek Work"
+                )
+            )
+        )
+
+        let tree = await harness.store.tree
+        #expect(tree.balanceLevel(forProvider: "deepseek") == .normal)
+        #expect(tree.balanceLevel(forProvider: "deepseek-work") == .empty)
+    }
+
     @Test func customBalanceThresholdsAreUsed() async {
         let clock = TestClock(StoreFixture.referenceDate)
         let harness = StoreFixture.pipelines(

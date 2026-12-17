@@ -180,7 +180,8 @@ enum StoreFixture {
         turnProviderReportedUSD: Double? = nil,
         turnHarnessReportedUSD: Double? = nil,
         provider: String? = nil,
-        awaitsUser: Bool = false
+        awaitsUser: Bool = false,
+        maxContextWindow: Int? = nil
     ) -> TurnAppended {
         TurnAppended(
             sessionID: sessionID,
@@ -195,7 +196,8 @@ enum StoreFixture {
             turnProviderReportedUSD: turnProviderReportedUSD,
             turnHarnessReportedUSD: turnHarnessReportedUSD,
             provider: provider,
-            awaitsUser: awaitsUser
+            awaitsUser: awaitsUser,
+            maxContextWindow: maxContextWindow
         )
     }
 

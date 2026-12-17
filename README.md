@@ -71,7 +71,7 @@ Every surface reads from the same state and the same design system.
 
 | Surface | What it is |
 | --- | --- |
-| Menu bar item | A template glyph with the PRD's short text readout (for example "1 Orch, 2 Workers, $1.42"). Switches to an attention glyph the moment any agent needs you. Never animates. |
+| Menu bar item | One compact template glyph: `exclamationmark.triangle.fill` when any agent needs you, otherwise `bolt.fill`. The PRD's short text readout (for example "1 Orch, 2 Workers, $1.42") is its VoiceOver label. Never animates. |
 | Popover and panel | A 360pt dashboard with native macOS Light and Dark themes and three tabs: Agents, Usage and Spend. Drag it off the menu bar to detach it as a floating panel. |
 | Desktop widget | One widget, "Surge", in Small, Medium and Large, adapting to Light and Dark appearances. Small answers "is anything wrong?". Medium lists the four most urgent agents plus plans/balances. Large shows the full agent tree, a 7-day spend chart and plans/balances. |
 | Notifications | Opt-in only, apart from "waiting for you" and an empty balance. Routine state never notifies. |
@@ -146,7 +146,7 @@ All product and engineering requirements live in [`docs/`](docs/). These files a
 | [`docs/surge-design-system.html`](docs/surge-design-system.html) | Visual and interaction reference |
 | [`docs/surge.pdf`](docs/surge.pdf) | Original architecture blueprint |
 
-Where documents disagree, the PRD wins. The TRD covers architecture where the PRD is silent, and the design file (v0.2) is the only visual and interaction reference. For example, the PRD allows a short text readout in the menu bar while the design file says one number, so the PRD applies.
+Where documents disagree, the PRD wins. The TRD covers architecture where the PRD is silent, and the design file (v0.2) is the only visual and interaction reference. The menu bar itself is one compact template glyph, and the PRD's short text readout (for example "1 Orch, 2 Workers, $1.42") is carried in its accessibility label.
 
 ## Development
 

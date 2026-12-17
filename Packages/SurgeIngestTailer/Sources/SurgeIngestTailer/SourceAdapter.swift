@@ -49,6 +49,8 @@ struct SourceTurn {
     let harnessCumulativeCostUSD: Double?
     /// True when the harness reports that the agent has finished responding and is waiting on the user.
     let awaitsUser: Bool
+    /// The context window this turn reported, when the record names one.
+    let maxContextWindow: Int?
 
     init(
         model: String,
@@ -60,7 +62,8 @@ struct SourceTurn {
         cost: TurnCost,
         eventID: String? = nil,
         harnessCumulativeCostUSD: Double? = nil,
-        awaitsUser: Bool = false
+        awaitsUser: Bool = false,
+        maxContextWindow: Int? = nil
     ) {
         self.model = model
         self.inputTokens = inputTokens
@@ -72,6 +75,7 @@ struct SourceTurn {
         self.eventID = eventID
         self.harnessCumulativeCostUSD = harnessCumulativeCostUSD
         self.awaitsUser = awaitsUser
+        self.maxContextWindow = maxContextWindow
     }
 }
 
@@ -116,6 +120,11 @@ struct SourceEntry {
 /// tailer never has to re-read earlier bytes. A source with no such state leaves the method alone.
 protocol TranscriptFileReader {
     mutating func ingest(line: Data, at date: Date) -> SourceEntry
+    mutating func prepareForResume()
+}
+
+extension TranscriptFileReader {
+    mutating func prepareForResume() {}
 }
 
 /// One harness the tailer reads. Adding a harness means adding a conforming type and a kind.

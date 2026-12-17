@@ -65,22 +65,30 @@ public struct BillingAccount: Identifiable, Codable, Sendable, Equatable, Hashab
     public let credentialRef: String
     public let authority: CostSource
     public let modelPrefixes: [String]
+    /// SHA-256 hex prefix of the API key that identifies this account in proxy requests.
+    public let keyFingerprint: String?
+    /// The user's label for a named account, when it has one.
+    public let displayName: String?
 
     public init(
         id: String,
         family: Provider,
         credentialRef: String,
         authority: CostSource,
-        modelPrefixes: [String] = []
+        modelPrefixes: [String] = [],
+        keyFingerprint: String? = nil,
+        displayName: String? = nil
     ) {
         self.id = id
         self.family = family
         self.credentialRef = credentialRef
         self.authority = authority
         self.modelPrefixes = modelPrefixes
+        self.keyFingerprint = keyFingerprint
+        self.displayName = displayName
     }
 
-    public var name: String { family.name }
+    public var name: String { displayName ?? family.name }
 
     /// True when this account could pay for the model. Case-insensitive, prefix only.
     public func matches(modelName: String) -> Bool {
@@ -174,6 +182,8 @@ public enum BillingAttribution: Sendable, Equatable {
         case binding
         /// Exactly one account matched the model.
         case modelPrefix
+        /// The request carried the key fingerprint this account owns.
+        case keyFingerprint
     }
 
     case account(BillingAccount, basis: Basis)
@@ -217,6 +227,13 @@ public struct BillingConfiguration: Sendable, Equatable {
         accounts.first { $0.id == id }
     }
 
+    public func account(forKeyFingerprint fingerprint: String) -> BillingAccount? {
+        let normalized = fingerprint.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard normalized.isEmpty == false else { return nil }
+        let matches = accounts.filter { $0.keyFingerprint?.lowercased() == normalized }
+        return matches.count == 1 ? matches[0] : nil
+    }
+
     /// The window an account reports, or nil when none is configured. A missing window is never
     /// filled in with a default, because a budget Surge invented would look like a real one.
     public func quotaWindow(forAccount id: String) -> QuotaWindow? {
@@ -236,6 +253,16 @@ public enum BillingResolver {
     ///
     /// Two matching accounts is never resolved by picking one of them. The caller books the
     /// harness's own figure instead, or a local estimate, and says so on screen.
+    public static func attribution(
+        keyFingerprint: String?,
+        configuration: BillingConfiguration
+    ) -> BillingAttribution? {
+        guard let keyFingerprint,
+            let account = configuration.account(forKeyFingerprint: keyFingerprint)
+        else { return nil }
+        return .account(account, basis: .keyFingerprint)
+    }
+
     public static func attribution(
         harness: HarnessIdentity.Kind,
         modelName: String,

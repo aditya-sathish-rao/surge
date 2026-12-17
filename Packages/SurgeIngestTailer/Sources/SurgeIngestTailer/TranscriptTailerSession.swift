@@ -67,7 +67,8 @@ extension TranscriptTailer {
                         sessionID: state.sessionID,
                         transport: state.transport
                     ),
-                    parentSessionID: state.parentSessionID
+                    parentSessionID: state.parentSessionID,
+                    countsFromStart: state.countsFromStart
                 )
             )
         )

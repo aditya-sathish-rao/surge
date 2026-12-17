@@ -46,6 +46,10 @@ struct AgentRecord: Equatable {
     /// Record ids already counted, kept on the tree root so a repeated id from any branch or
     /// sub-agent cannot add the same tokens twice.
     var seenEventIDs: Set<String> = []
+    /// True when the tailer saw the transcript from its start, false when it resumed mid-session.
+    var countsFromStart = true
+    /// The proxy key fingerprint this worker used, when one identified its request.
+    var keyFingerprint: String?
 
     var billingAccount: BillingAccount? { attribution?.account }
 
@@ -114,7 +118,8 @@ struct AgentRecord: Equatable {
             costSource: costSource,
             lastTokenAt: lastTokenAt,
             harness: harness,
-            billingAccount: billingAccount
+            billingAccount: billingAccount,
+            countsFromStart: countsFromStart
         )
     }
 

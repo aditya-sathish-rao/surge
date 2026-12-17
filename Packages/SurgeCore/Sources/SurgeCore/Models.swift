@@ -63,6 +63,8 @@ public struct AgentNode: Identifiable, Codable, Sendable, Equatable {
     /// The account that pays for this agent's work, once one is resolved. Nil when the match was
     /// ambiguous or nothing matched, which is why the figure is not attributed to an account.
     public var billingAccount: BillingAccount?
+    /// False when the tailer resumed mid-session, so these counters cover only the turns it read.
+    public let countsFromStart: Bool
 
     public init(
         id: String,
@@ -78,7 +80,8 @@ public struct AgentNode: Identifiable, Codable, Sendable, Equatable {
         costSource: CostSource? = .estimated,
         lastTokenAt: Date,
         harness: HarnessIdentity? = nil,
-        billingAccount: BillingAccount? = nil
+        billingAccount: BillingAccount? = nil,
+        countsFromStart: Bool = true
     ) {
         self.id = id
         self.provider = provider
@@ -94,6 +97,7 @@ public struct AgentNode: Identifiable, Codable, Sendable, Equatable {
         self.lastTokenAt = lastTokenAt
         self.harness = harness
         self.billingAccount = billingAccount
+        self.countsFromStart = countsFromStart
     }
 
     /// The same vocabulary with the unavailable case spelled out.
@@ -119,6 +123,7 @@ public struct AgentNode: Identifiable, Codable, Sendable, Equatable {
         case lastTokenAt
         case harness
         case billingAccount
+        case countsFromStart
     }
 
     /// A snapshot written before the cost source existed still reads as a local estimate.
@@ -138,6 +143,7 @@ public struct AgentNode: Identifiable, Codable, Sendable, Equatable {
         lastTokenAt = try container.decode(Date.self, forKey: .lastTokenAt)
         harness = try container.decodeIfPresent(HarnessIdentity.self, forKey: .harness)
         billingAccount = try container.decodeIfPresent(BillingAccount.self, forKey: .billingAccount)
+        countsFromStart = try container.decodeIfPresent(Bool.self, forKey: .countsFromStart) ?? true
     }
 
     public var contextUsageRatio: Double {

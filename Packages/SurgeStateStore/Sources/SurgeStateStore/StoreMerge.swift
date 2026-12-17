@@ -34,6 +34,7 @@ extension SurgeStateStore {
         if let harness = descriptor.harness {
             agent.harness = harness
         }
+        agent.countsFromStart = descriptor.countsFromStart
         // A sub-agent transcript names its parent, so it is never a peer of the session that
         // spawned it even when it was tailed first.
         if let parent = descriptor.parentSessionID, parent != agent.id {
@@ -74,14 +75,20 @@ extension SurgeStateStore {
         var agent = location.agent
         let previousProvider = agent.provider
         let previousModelName = agent.modelName
+        let turnWindow = contextWindowForTurn(
+            reported: turn.maxContextWindow,
+            currentModel: previousModelName,
+            currentWindow: agent.maxContextWindow,
+            newModel: turn.modelName
+        )
         agent.recordActivity(
             at: turn.occurredAt,
             modelName: turn.modelName,
             provider: turn.provider,
             contextTokens: turn.currentContextTokens,
-            maxContextWindow: priceBook.contextWindow(forModel: turn.modelName)
+            maxContextWindow: turnWindow
         )
-        if turn.awaitsUser, turn.occurredAt >= agent.phaseChangedAt {
+        if turn.awaitsUser, agent.isTopLevel, turn.occurredAt >= agent.phaseChangedAt {
             agent.phase = .waitingForYou
             agent.phaseChangedAt = turn.occurredAt
         }
@@ -148,12 +155,22 @@ extension SurgeStateStore {
         if descriptor.occurredAt >= agent.phaseChangedAt {
             agent.parentSessionID = descriptor.parentSessionID
         }
+        if let fingerprint = descriptor.keyFingerprint, agent.keyFingerprint != fingerprint {
+            agent.keyFingerprint = fingerprint
+            agent.attribution = nil
+        }
+        let workerWindow = contextWindowForTurn(
+            reported: nil,
+            currentModel: agent.modelName,
+            currentWindow: agent.maxContextWindow,
+            newModel: descriptor.modelName
+        )
         agent.recordActivity(
             at: descriptor.occurredAt,
             modelName: descriptor.modelName,
             provider: descriptor.provider,
             contextTokens: nil,
-            maxContextWindow: priceBook.contextWindow(forModel: descriptor.modelName)
+            maxContextWindow: workerWindow
         )
         fillContextWindowIfNeeded(&agent)
         if let existing, existing.projectPath != descriptor.projectPath {
@@ -165,9 +182,21 @@ extension SurgeStateStore {
 
     func merge(usage: ProxyUsage) {
         guard let location = agentLocation(forID: usage.workerID) else { return }
+        if let fingerprint = usage.keyFingerprint, location.agent.keyFingerprint != fingerprint {
+            var keyed = location.agent
+            keyed.keyFingerprint = fingerprint
+            keyed.attribution = nil
+            replace(keyed, at: location.projectPath)
+        }
         resolveAttributionIfNeeded(forAgentID: usage.workerID)
         guard let refreshed = agentLocation(forID: usage.workerID) else { return }
         var agent = refreshed.agent
+        let usageWindow = contextWindowForTurn(
+            reported: nil,
+            currentModel: agent.modelName,
+            currentWindow: agent.maxContextWindow,
+            newModel: usage.modelName
+        )
         agent.inputTokens += usage.inputTokens
         agent.outputTokens += usage.outputTokens
         agent.cacheHitTokens += usage.cacheHitTokens
@@ -184,7 +213,7 @@ extension SurgeStateStore {
             modelName: usage.modelName,
             provider: usage.provider,
             contextTokens: usage.currentContextTokens,
-            maxContextWindow: priceBook.contextWindow(forModel: usage.modelName)
+            maxContextWindow: usageWindow
         )
         replace(agent, at: location.projectPath)
     }
@@ -221,6 +250,17 @@ extension SurgeStateStore {
         if agent.maxContextWindow == 0 {
             agent.maxContextWindow = priceBook.contextWindow(forModel: agent.modelName) ?? 0
         }
+    }
+
+    private func contextWindowForTurn(
+        reported: Int?,
+        currentModel: String,
+        currentWindow: Int,
+        newModel: String
+    ) -> Int? {
+        if let reported, reported > 0 { return reported }
+        guard newModel != currentModel || currentWindow == 0 else { return nil }
+        return priceBook.contextWindow(forModel: newModel)
     }
 
     func agentLocation(forID id: String) -> AgentLocation? {

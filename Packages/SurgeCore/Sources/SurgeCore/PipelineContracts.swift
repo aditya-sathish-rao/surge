@@ -24,6 +24,8 @@ public struct SessionDescriptor: Identifiable, Codable, Sendable, Equatable {
     /// The session that spawned this one, when the harness records the link. A sub-agent inherits
     /// its parent's billing account instead of resolving its own.
     public let parentSessionID: String?
+    /// False when the tailer resumed mid-session, so the store's token counters start at the resume.
+    public let countsFromStart: Bool
 
     public init(
         id: String,
@@ -33,7 +35,8 @@ public struct SessionDescriptor: Identifiable, Codable, Sendable, Equatable {
         maxContextWindow: Int,
         occurredAt: Date,
         harness: HarnessIdentity? = nil,
-        parentSessionID: String? = nil
+        parentSessionID: String? = nil,
+        countsFromStart: Bool = true
     ) {
         self.id = id
         self.projectPath = projectPath
@@ -43,6 +46,32 @@ public struct SessionDescriptor: Identifiable, Codable, Sendable, Equatable {
         self.occurredAt = occurredAt
         self.harness = harness
         self.parentSessionID = parentSessionID
+        self.countsFromStart = countsFromStart
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case projectPath
+        case provider
+        case modelName
+        case maxContextWindow
+        case occurredAt
+        case harness
+        case parentSessionID
+        case countsFromStart
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        projectPath = try container.decode(String.self, forKey: .projectPath)
+        provider = try container.decode(String.self, forKey: .provider)
+        modelName = try container.decode(String.self, forKey: .modelName)
+        maxContextWindow = try container.decode(Int.self, forKey: .maxContextWindow)
+        occurredAt = try container.decode(Date.self, forKey: .occurredAt)
+        harness = try container.decodeIfPresent(HarnessIdentity.self, forKey: .harness)
+        parentSessionID = try container.decodeIfPresent(String.self, forKey: .parentSessionID)
+        countsFromStart = try container.decodeIfPresent(Bool.self, forKey: .countsFromStart) ?? true
     }
 }
 
@@ -72,6 +101,8 @@ public struct TurnAppended: Codable, Sendable, Equatable {
     public let provider: String?
     /// True when the harness reports that the agent has finished responding and is waiting on the user.
     public let awaitsUser: Bool
+    /// The context window the record reported for this turn, when it names one.
+    public let maxContextWindow: Int?
 
     enum CodingKeys: String, CodingKey {
         case sessionID
@@ -87,6 +118,7 @@ public struct TurnAppended: Codable, Sendable, Equatable {
         case turnHarnessReportedUSD
         case provider
         case awaitsUser
+        case maxContextWindow
     }
 
     public init(
@@ -102,7 +134,8 @@ public struct TurnAppended: Codable, Sendable, Equatable {
         turnProviderReportedUSD: Double? = nil,
         turnHarnessReportedUSD: Double? = nil,
         provider: String? = nil,
-        awaitsUser: Bool = false
+        awaitsUser: Bool = false,
+        maxContextWindow: Int? = nil
     ) {
         self.sessionID = sessionID
         self.modelName = modelName
@@ -117,6 +150,7 @@ public struct TurnAppended: Codable, Sendable, Equatable {
         self.turnHarnessReportedUSD = turnHarnessReportedUSD
         self.provider = provider
         self.awaitsUser = awaitsUser
+        self.maxContextWindow = maxContextWindow
     }
 
     public init(from decoder: Decoder) throws {
@@ -134,6 +168,7 @@ public struct TurnAppended: Codable, Sendable, Equatable {
         turnHarnessReportedUSD = try container.decodeIfPresent(Double.self, forKey: .turnHarnessReportedUSD)
         provider = try container.decodeIfPresent(String.self, forKey: .provider)
         awaitsUser = try container.decodeIfPresent(Bool.self, forKey: .awaitsUser) ?? false
+        maxContextWindow = try container.decodeIfPresent(Int.self, forKey: .maxContextWindow)
     }
 }
 

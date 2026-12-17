@@ -42,6 +42,7 @@ enum SurgeUIStyle {
     static let sectionLabelTracking: CGFloat = 0.1
 
     static let chipHorizontalPadding: CGFloat = 8
+    static let jumpButtonHitSize: CGFloat = 28
 
     static let chartBarWidth: CGFloat = 12
     static let chartBarGap: CGFloat = 1.5

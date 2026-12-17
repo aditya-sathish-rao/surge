@@ -30,6 +30,8 @@ final class AppModel {
     private let clock: @Sendable () -> Date
     private let tailer: TranscriptTailer
     private let proxy: ProxyServer
+    private let wallets: WalletPollerController
+    private var walletAccounts: [WalletAccount]
     private let store: SurgeStateStore
     private let catalogStore: ModelCatalogStore
     private let writer: SnapshotWriter
@@ -57,7 +59,7 @@ final class AppModel {
         let proxy = ProxyServer(clock: clock)
         // A subscription has no balance endpoint to poll. Its row comes from its window instead.
         let walletAccounts = Self.configuredWalletAccounts(for: settings)
-        let wallets = WalletPoller(
+        let wallets = WalletPollerController(
             configuration: WalletConfiguration(accounts: walletAccounts),
             keys: keys
         )
@@ -79,6 +81,8 @@ final class AppModel {
 
         self.tailer = tailer
         self.proxy = proxy
+        self.wallets = wallets
+        self.walletAccounts = walletAccounts
         self.tailerGate = tailerGate
         self.proxyGate = proxyGate
         self.walletGate = walletGate
@@ -161,7 +165,10 @@ final class AppModel {
             self?.installShortcut()
         }
         settings.onBillingChanged = { [weak self] in
-            self?.applyBilling()
+            self?.applyConfiguration()
+        }
+        settings.onAPIKeysChanged = { [weak self] in
+            self?.applyConfiguration()
         }
         installShortcut()
 
@@ -182,12 +189,21 @@ final class AppModel {
         Task { await notifications.requestAuthorization() }
     }
 
-    /// Hands the store a changed account, binding or window so sessions already on screen resolve
-    /// against it at once instead of waiting for a relaunch.
-    private func applyBilling() {
+    /// Hands the store, ledger and poller the changed accounts, bindings, windows or named keys so
+    /// everything already on screen resolves against them at once instead of waiting for a relaunch.
+    private func applyConfiguration() {
         let configuration = settings.billingConfiguration()
-        Task { [store] in
+        let accounts = Self.configuredWalletAccounts(for: settings)
+        let previousAccounts = walletAccounts
+        walletAccounts = accounts
+        ledger.updateAccounts(configuration.accounts)
+        let removedIDs = Set(previousAccounts.map(\.id)).subtracting(Set(accounts.map(\.id)))
+        Task { [store, wallets] in
             await store.updateBilling(configuration)
+            await wallets.update(accounts: accounts)
+            if removedIDs.isEmpty == false {
+                await store.removeBalances(accountIDs: removedIDs)
+            }
         }
     }
 

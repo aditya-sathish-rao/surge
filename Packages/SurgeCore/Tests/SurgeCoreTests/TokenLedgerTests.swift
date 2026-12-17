@@ -20,7 +20,8 @@ struct TokenLedgerTests {
         _ id: String,
         input: Int = 0,
         output: Int = 0,
-        cacheHit: Int = 0
+        cacheHit: Int = 0,
+        countsFromStart: Bool = true
     ) -> AgentNode {
         AgentNode(
             id: id,
@@ -30,7 +31,8 @@ struct TokenLedgerTests {
             inputTokens: input,
             outputTokens: output,
             cacheHitTokens: cacheHit,
-            lastTokenAt: now
+            lastTokenAt: now,
+            countsFromStart: countsFromStart
         )
     }
 
@@ -105,6 +107,43 @@ struct TokenLedgerTests {
 
         #expect(ledger.dayTokens(at: day(-31)).total == 0)
         #expect(ledger.summary(at: now) == TokenSummary(today: 1_000, week: 1_000, month: 1_000))
+    }
+
+    @Test func resumedSessionStartingAtEOFBooksItsNewTurns() {
+        var ledger = DailyTokenLedger(calendar: calendar)
+        ledger.record(workspaces: [workspace([agent("session-1", input: 1_000)])], at: day(-1))
+
+        ledger.record(
+            workspaces: [workspace([agent("session-1", input: 500, countsFromStart: false)])],
+            at: now
+        )
+
+        #expect(ledger.dayTokens(at: day(-1)).total == 1_000)
+        #expect(ledger.dayTokens(at: now).total == 500)
+    }
+
+    @Test func replayedSessionHoldsItsPersistedBaselineUntilNewTokensExceedIt() {
+        var ledger = DailyTokenLedger(calendar: calendar)
+        ledger.record(workspaces: [workspace([agent("session-1", input: 1_000)])], at: day(-1))
+
+        ledger.record(workspaces: [workspace([agent("session-1", input: 200)])], at: now)
+        #expect(ledger.dayTokens(at: now).total == 0)
+
+        ledger.record(workspaces: [workspace([agent("session-1", input: 1_000)])], at: now)
+        #expect(ledger.dayTokens(at: now).total == 0)
+
+        ledger.record(workspaces: [workspace([agent("session-1", input: 1_500)])], at: now)
+        #expect(ledger.dayTokens(at: now).total == 500)
+    }
+
+    @Test func sessionBaselineSurvivesDayHistoryPruning() {
+        var ledger = DailyTokenLedger(calendar: calendar)
+        ledger.record(workspaces: [workspace([agent("session-old", input: 1_000)])], at: day(-31))
+
+        ledger.record(workspaces: [workspace([agent("session-old", input: 1_500)])], at: now)
+
+        #expect(ledger.dayTokens(at: day(-31)).total == 0)
+        #expect(ledger.dayTokens(at: now).total == 500)
     }
 
     @Test func persistenceRoundTripDoesNotDoubleCountOnRelaunch() throws {

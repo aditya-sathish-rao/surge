@@ -50,9 +50,14 @@ struct CodexReader: TranscriptFileReader {
     private var harnessVersion: String?
     private var previousTotalUsage: CodexTokenUsage?
     private var lastContextTokens: Int = 0
+    private var awaitsResumeBaseline = false
 
     init(pricing: PricingTable) {
         self.pricing = pricing
+    }
+
+    mutating func prepareForResume() {
+        awaitsResumeBaseline = true
     }
 
     mutating func ingest(line: Data, at date: Date) -> SourceEntry {
@@ -98,11 +103,22 @@ struct CodexReader: TranscriptFileReader {
         if let lastUsage = info.lastTokenUsage {
             turnUsage = lastUsage
         } else if let totalUsage = info.totalTokenUsage {
+            if awaitsResumeBaseline, previousTotalUsage == nil {
+                awaitsResumeBaseline = false
+                previousTotalUsage = totalUsage
+                return SourceEntry(
+                    projectPath: projectPath,
+                    provider: CodexAdapter.provider,
+                    harnessVersion: harnessVersion,
+                    modelContextWindow: info.modelContextWindow
+                )
+            }
             turnUsage = totalUsage.delta(from: previousTotalUsage)
         } else {
             return SourceEntry()
         }
 
+        awaitsResumeBaseline = false
         if let totalUsage = info.totalTokenUsage {
             previousTotalUsage = totalUsage
         }
@@ -130,7 +146,8 @@ struct CodexReader: TranscriptFileReader {
                 cacheHitTokens: cacheHitTokens,
                 currentContextTokens: currentContextTokens,
                 occurredAt: record.timestamp.flatMap(TranscriptTimestamp.parse),
-                cost: cost
+                cost: cost,
+                maxContextWindow: info.modelContextWindow
             ),
             harnessVersion: harnessVersion,
             modelContextWindow: info.modelContextWindow
