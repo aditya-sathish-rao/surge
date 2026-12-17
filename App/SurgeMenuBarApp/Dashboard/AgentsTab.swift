@@ -175,6 +175,7 @@ private struct AgentRowItem: View {
                 .contentShape(Rectangle())
                 .onTapGesture { toggleExpanded() }
                 .focusable()
+                .focusEffectDisabled()
                 .onKeyPress(.return) {
                     toggleExpanded()
                     return .handled

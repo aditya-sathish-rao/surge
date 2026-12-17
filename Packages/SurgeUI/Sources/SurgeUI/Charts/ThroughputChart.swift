@@ -7,6 +7,7 @@ import SwiftUI
 public struct ThroughputChart: View {
     private let samples: [ThroughputSample]
     private let summary: ThroughputSummary
+    private let tokenSummary: TokenSummary?
     private let isWidget: Bool
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
@@ -14,24 +15,73 @@ public struct ThroughputChart: View {
 
     private var contrastLevel: ColorSchemeContrast { SurgeAccessibility.contrast(appearance, system: systemContrast) }
 
-    public init(samples: [ThroughputSample], isWidget: Bool = false) {
+    public init(
+        samples: [ThroughputSample],
+        tokenSummary: TokenSummary? = nil,
+        isWidget: Bool = false
+    ) {
         self.samples = samples
         summary = ThroughputSummary(samples: samples)
+        self.tokenSummary = tokenSummary
         self.isWidget = isWidget
     }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: SurgeSpacing.space1) {
-            SurgeSectionLabel("Throughput · 30 min", isWidget: isWidget)
-            Text(summary.headline)
-                .font(isWidget ? SurgeUIFont.chartHeadlineCompact : SurgeUIFont.chartHeadline)
-                .foregroundStyle(SurgeInk.primary(for: colorScheme))
-                .monospacedDigit()
-            Text(summary.caption)
-                .font(SurgeUIFont.chartCaption)
-                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
+            if let tokenSummary {
+                overallTokensHeader(tokenSummary)
+                SurgeSectionLabel("Throughput · 30 min", isWidget: isWidget)
+                    .padding(.top, SurgeSpacing.space2)
+                HStack(alignment: .firstTextBaseline, spacing: SurgeSpacing.space2) {
+                    Text(summary.headline)
+                        .font(SurgeUIFont.balanceAmount)
+                        .foregroundStyle(SurgeInk.primary(for: colorScheme))
+                        .monospacedDigit()
+                    Text(summary.caption)
+                        .font(SurgeUIFont.chartCaption)
+                        .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
+                        .lineLimit(1)
+                }
+            } else {
+                SurgeSectionLabel("Throughput · 30 min", isWidget: isWidget)
+                Text(summary.headline)
+                    .font(isWidget ? SurgeUIFont.chartHeadlineCompact : SurgeUIFont.chartHeadline)
+                    .foregroundStyle(SurgeInk.primary(for: colorScheme))
+                    .monospacedDigit()
+                Text(summary.caption)
+                    .font(SurgeUIFont.chartCaption)
+                    .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
+            }
             chart
         }
+    }
+
+    private func overallTokensHeader(_ tokenSummary: TokenSummary) -> some View {
+        VStack(alignment: .leading, spacing: SurgeSpacing.space2) {
+            SurgeSectionLabel("Overall tokens", isWidget: isWidget)
+            HStack(spacing: SurgeSpacing.space2) {
+                tokenMetric(label: "Today", value: tokenSummary.today)
+                tokenMetric(label: "7 days", value: tokenSummary.week)
+                tokenMetric(label: "30 days", value: tokenSummary.month)
+            }
+        }
+    }
+
+    private func tokenMetric(label: String, value: Int) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(TokenCountFormat.text(value))
+                .font(SurgeUIFont.chartHeadlineCompact)
+                .foregroundStyle(SurgeInk.primary(for: colorScheme))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Text(label)
+                .font(SurgeUIFont.chartCaption)
+                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label): \(TokenCountFormat.text(value)) tokens")
     }
 
     private var chart: some View {

@@ -24,6 +24,7 @@ final class AppModel {
     private(set) var now: Date
     private(set) var isPaused = false
     private(set) var ledger: DailySpendLedger
+    private(set) var tokenLedger: DailyTokenLedger
     private(set) var throughput = ThroughputTracker()
 
     private let clock: @Sendable () -> Date
@@ -88,6 +89,7 @@ final class AppModel {
             seed: SnapshotFileStore().read(),
             accounts: settings.billingConfiguration().accounts
         )
+        tokenLedger = DailyTokenLedger.load(from: Self.tokenLedgerURL)
     }
 
     // MARK: - Reading
@@ -128,6 +130,10 @@ final class AppModel {
 
     var dailySpend: [DailySpendPoint] {
         ledger.lastDays(DailySpendLedger.retentionDays, at: now)
+    }
+
+    var tokenSummary: TokenSummary {
+        tokenLedger.summary(at: now)
     }
 
     var throughputSamples: [ThroughputSample] {
@@ -264,6 +270,7 @@ final class AppModel {
         let now = clock()
         self.now = now
         ledger.record(workspaces: tree.workspaces, balances: tree.balances, at: now)
+        recordTokenLedger(workspaces: tree.workspaces, at: now)
         throughput.record(workspaces: tree.workspaces, at: now)
         let alerts = planner.evaluate(
             agents: Self.alertStates(in: tree.workspaces),
@@ -300,6 +307,31 @@ final class AppModel {
             self?.togglePanel()
         }
     }
+}
+
+extension AppModel {
+    private static func configuredWalletAccounts(for settings: SurgeSettings) -> [WalletAccount] {
+        let standardAccounts = WalletAccount.standard.filter {
+            !settings.quotaAccountIDs.contains($0.provider.rawValue)
+        }
+        let namedAccounts = settings.namedAPIKeys.compactMap(WalletAccount.from)
+        return standardAccounts + namedAccounts
+    }
+
+    private static var tokenLedgerURL: URL {
+        SnapshotLocation.local().directory.appending(
+            path: "token-ledger.json",
+            directoryHint: .notDirectory
+        )
+    }
+
+    private func recordTokenLedger(workspaces: [WorkspaceSession], at now: Date) {
+        let previous = tokenLedger
+        tokenLedger.record(workspaces: workspaces, at: now)
+        if tokenLedger != previous {
+            try? tokenLedger.save(to: Self.tokenLedgerURL)
+        }
+    }
 
     private static func alertStates(in workspaces: [WorkspaceSession]) -> [AgentAlertState] {
         workspaces.flatMap { workspace in
@@ -312,16 +344,6 @@ final class AppModel {
                 )
             }
         }
-    }
-}
-
-extension AppModel {
-    private static func configuredWalletAccounts(for settings: SurgeSettings) -> [WalletAccount] {
-        let standardAccounts = WalletAccount.standard.filter {
-            !settings.quotaAccountIDs.contains($0.provider.rawValue)
-        }
-        let namedAccounts = settings.namedAPIKeys.compactMap(WalletAccount.from)
-        return standardAccounts + namedAccounts
     }
 
     private static func visibleBalances(from balances: [AccountBalance]) -> [AccountBalance] {
