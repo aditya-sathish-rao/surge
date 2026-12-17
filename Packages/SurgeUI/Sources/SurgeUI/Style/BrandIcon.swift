@@ -58,7 +58,7 @@ public enum BrandKind: String, Sendable, Equatable, CaseIterable {
         case .claude:
             SurgeColors.caution
         case .deepseek:
-            scheme == .light ? SurgeColors.emerald : SurgeColors.green
+            SurgeColors.cobalt
         case .meta:
             SurgeColors.cobalt
         case .gemini:
@@ -102,7 +102,7 @@ public struct BrandIcon: View {
             MetaInfinityShape()
                 .stroke(style: StrokeStyle(lineWidth: max(1.3, size * 0.13), lineCap: .round, lineJoin: .round))
         case .deepseek:
-            DeepSeekWaveShape()
+            DeepSeekWhaleShape()
                 .fill()
         case .claude:
             ClaudeStarburstShape()
@@ -158,29 +158,45 @@ private struct MetaInfinityShape: Shape {
     }
 }
 
-private struct DeepSeekWaveShape: Shape {
+/// DeepSeek whale silhouette: rounded whale body facing right with raised forked tail fluke on the left.
+private struct DeepSeekWhaleShape: Shape {
     func path(in rect: CGRect) -> Path {
         let width = rect.width
         let height = rect.height
         var path = Path()
-        path.move(to: CGPoint(x: rect.minX + width * 0.08, y: rect.minY + height * 0.72))
-        path.addCurve(
-            to: CGPoint(x: rect.minX + width * 0.56, y: rect.minY + height * 0.16),
-            control1: CGPoint(x: rect.minX + width * 0.18, y: rect.minY + height * 0.28),
-            control2: CGPoint(x: rect.minX + width * 0.36, y: rect.minY + height * 0.14)
-        )
+        // Start at the belly-to-tail notch
+        path.move(to: CGPoint(x: rect.minX + width * 0.28, y: rect.minY + height * 0.62))
+        // Lower tail fluke sweeping up-left
         path.addQuadCurve(
-            to: CGPoint(x: rect.maxX - width * 0.08, y: rect.minY + height * 0.34),
-            control: CGPoint(x: rect.minX + width * 0.76, y: rect.minY + height * 0.18)
+            to: CGPoint(x: rect.minX + width * 0.04, y: rect.minY + height * 0.42),
+            control: CGPoint(x: rect.minX + width * 0.14, y: rect.minY + height * 0.60)
         )
-        path.addCurve(
-            to: CGPoint(x: rect.minX + width * 0.44, y: rect.maxY - height * 0.14),
-            control1: CGPoint(x: rect.maxX - width * 0.16, y: rect.minY + height * 0.68),
-            control2: CGPoint(x: rect.minX + width * 0.66, y: rect.maxY - height * 0.10)
-        )
+        // Notch between tail flukes
         path.addQuadCurve(
-            to: CGPoint(x: rect.minX + width * 0.08, y: rect.minY + height * 0.72),
-            control: CGPoint(x: rect.minX + width * 0.22, y: rect.maxY - height * 0.18)
+            to: CGPoint(x: rect.minX + width * 0.16, y: rect.minY + height * 0.36),
+            control: CGPoint(x: rect.minX + width * 0.12, y: rect.minY + height * 0.44)
+        )
+        // Upper tail fluke tip
+        path.addQuadCurve(
+            to: CGPoint(x: rect.minX + width * 0.18, y: rect.minY + height * 0.16),
+            control: CGPoint(x: rect.minX + width * 0.12, y: rect.minY + height * 0.24)
+        )
+        // Tail back into dorsal curve
+        path.addQuadCurve(
+            to: CGPoint(x: rect.minX + width * 0.36, y: rect.minY + height * 0.42),
+            control: CGPoint(x: rect.minX + width * 0.28, y: rect.minY + height * 0.26)
+        )
+        // Rounded whale head and back
+        path.addCurve(
+            to: CGPoint(x: rect.maxX - width * 0.04, y: rect.minY + height * 0.56),
+            control1: CGPoint(x: rect.minX + width * 0.54, y: rect.minY + height * 0.16),
+            control2: CGPoint(x: rect.maxX - width * 0.04, y: rect.minY + height * 0.24)
+        )
+        // Rounded jaw and belly back to tail
+        path.addCurve(
+            to: CGPoint(x: rect.minX + width * 0.28, y: rect.minY + height * 0.62),
+            control1: CGPoint(x: rect.maxX - width * 0.04, y: rect.maxY - height * 0.12),
+            control2: CGPoint(x: rect.minX + width * 0.50, y: rect.maxY - height * 0.12)
         )
         path.closeSubpath()
         return path
