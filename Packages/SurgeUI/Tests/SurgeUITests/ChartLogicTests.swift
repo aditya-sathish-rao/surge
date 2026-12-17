@@ -118,6 +118,29 @@ struct ChartLogicTests {
         #expect(totals[0].provider == .anthropic)
     }
 
+    @Test func workspaceTokenTotalsAggregateSwarmAndCachePercent() {
+        let grouped = WorkspaceTokenTotals.make(for: SurgeFixtures.workspaces)
+
+        #expect(grouped.count == SurgeFixtures.workspaces.count)
+        let first = grouped[0]
+        #expect(first.name == SurgeFixtures.workspaces[0].name)
+        #expect(first.workers.count == SurgeFixtures.workspaces[0].workers.count)
+        #expect(first.inputTokens == first.orchestrator.inputTokens + first.workers.reduce(0) { $0 + $1.inputTokens })
+        let expectedTotalOut =
+            first.orchestrator.outputTokens
+            + first.workers.reduce(0) { $0 + $1.outputTokens }
+        #expect(first.outputTokens == expectedTotalOut)
+        #expect(
+            first.cacheHitTokens
+                == first.orchestrator.cacheHitTokens + first.workers.reduce(0) { $0 + $1.cacheHitTokens }
+        )
+        let expectedCachePercent = Int(
+            (Double(first.cacheHitTokens) / Double(first.inputTokens + first.cacheHitTokens) * 100).rounded()
+        )
+        #expect(first.cacheHitPercent == expectedCachePercent)
+        #expect(first.summaryText.contains("\(expectedCachePercent)% cache"))
+    }
+
     private func samples(_ values: [Double]) -> [ThroughputSample] {
         values.enumerated().map { index, value in
             ThroughputSample(

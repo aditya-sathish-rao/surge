@@ -24,6 +24,7 @@ final class AppModel {
     private(set) var now: Date
     private(set) var isPaused = false
     private(set) var ledger: DailySpendLedger
+    private(set) var tokenLedger: DailyTokenLedger
     private(set) var throughput = ThroughputTracker()
 
     private let clock: @Sendable () -> Date
@@ -51,12 +52,11 @@ final class AppModel {
 
         let keys = KeychainWalletKeys()
         self.keys = keys
-        let tailer = TranscriptTailer(clock: clock)
+        let enabledSources = TranscriptSource.defaults.filter { settings.isSourceEnabled($0.kind) }
+        let tailer = TranscriptTailer(sources: enabledSources, clock: clock)
         let proxy = ProxyServer(clock: clock)
         // A subscription has no balance endpoint to poll. Its row comes from its window instead.
-        let walletAccounts = WalletAccount.standard.filter {
-            !settings.quotaAccountIDs.contains($0.provider.rawValue)
-        }
+        let walletAccounts = Self.configuredWalletAccounts(for: settings)
         let wallets = WalletPoller(
             configuration: WalletConfiguration(accounts: walletAccounts),
             keys: keys
@@ -90,12 +90,17 @@ final class AppModel {
             seed: SnapshotFileStore().read(),
             accounts: settings.billingConfiguration().accounts
         )
+        tokenLedger = DailyTokenLedger.load(from: Self.tokenLedgerURL)
     }
 
     // MARK: - Reading
 
     var workspaces: [WorkspaceSession] {
         storeModel.workspaces.map(\.workspace)
+    }
+
+    var balances: [AccountBalance] {
+        Self.visibleBalances(from: storeModel.balances)
     }
 
     var readout: MenuBarReadout {
@@ -126,6 +131,10 @@ final class AppModel {
 
     var dailySpend: [DailySpendPoint] {
         ledger.lastDays(DailySpendLedger.retentionDays, at: now)
+    }
+
+    var tokenSummary: TokenSummary {
+        tokenLedger.summary(at: now)
     }
 
     var throughputSamples: [ThroughputSample] {
@@ -262,6 +271,7 @@ final class AppModel {
         let now = clock()
         self.now = now
         ledger.record(workspaces: tree.workspaces, balances: tree.balances, at: now)
+        recordTokenLedger(workspaces: tree.workspaces, at: now)
         throughput.record(workspaces: tree.workspaces, at: now)
         let alerts = planner.evaluate(
             agents: Self.alertStates(in: tree.workspaces),
@@ -274,7 +284,7 @@ final class AppModel {
         let snapshot = SurgeSnapshot(
             generatedAt: tree.generatedAt,
             workspaces: tree.workspaces,
-            balances: tree.balances,
+            balances: Self.visibleBalances(from: tree.balances),
             dailySpend: ledger.lastDays(7, at: now)
         )
         await writer.submit(snapshot)
@@ -298,6 +308,31 @@ final class AppModel {
             self?.togglePanel()
         }
     }
+}
+
+extension AppModel {
+    private static func configuredWalletAccounts(for settings: SurgeSettings) -> [WalletAccount] {
+        let standardAccounts = WalletAccount.standard.filter {
+            !settings.quotaAccountIDs.contains($0.provider.rawValue)
+        }
+        let namedAccounts = settings.namedAPIKeys.compactMap(WalletAccount.from)
+        return standardAccounts + namedAccounts
+    }
+
+    private static var tokenLedgerURL: URL {
+        SnapshotLocation.local().directory.appending(
+            path: "token-ledger.json",
+            directoryHint: .notDirectory
+        )
+    }
+
+    private func recordTokenLedger(workspaces: [WorkspaceSession], at now: Date) {
+        let previous = tokenLedger
+        tokenLedger.record(workspaces: workspaces, at: now)
+        if tokenLedger != previous {
+            try? tokenLedger.save(to: Self.tokenLedgerURL)
+        }
+    }
 
     private static func alertStates(in workspaces: [WorkspaceSession]) -> [AgentAlertState] {
         workspaces.flatMap { workspace in
@@ -309,6 +344,20 @@ final class AppModel {
                     status: agent.status
                 )
             }
+        }
+    }
+
+    private static func visibleBalances(from balances: [AccountBalance]) -> [AccountBalance] {
+        balances.filter { balance in
+            if balance.quotaWindow != nil {
+                return true
+            }
+            guard balance.unavailableReason?.category != .notConfigured else {
+                return false
+            }
+            return balance.amountUSD != nil
+                || balance.usageUSD != nil
+                || balance.unavailableReason != nil
         }
     }
 }

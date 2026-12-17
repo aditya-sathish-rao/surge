@@ -6,6 +6,7 @@ import SwiftUI
 public struct PillTabs: View {
     @Binding private var selection: SurgeTab
     @Namespace private var namespace
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.colorSchemeContrast) private var systemContrast
     @Environment(\.surgeAppearance) private var appearance
@@ -24,7 +25,7 @@ public struct PillTabs: View {
             }
         }
         .padding(SurgeUIStyle.tabPadding)
-        .background(SurgeInk.primary().opacity(SurgeUIStyle.controlFillOpacity), in: Capsule())
+        .background(SurgeInk.primary(for: colorScheme).opacity(SurgeUIStyle.controlFillOpacity), in: Capsule())
         .frame(height: SurgeSize.pillTabHeight)
         .animation(
             reduceMotion
@@ -33,6 +34,7 @@ public struct PillTabs: View {
             value: selection
         )
         .focusable()
+        .focusEffectDisabled()
         .onMoveCommand { direction in
             switch direction {
             case .left: select(offset: -1)
@@ -54,13 +56,15 @@ public struct PillTabs: View {
             Text(tab.title)
                 .font(selection == tab ? SurgeUIFont.tabLabelSelected : SurgeUIFont.tabLabel)
                 .foregroundStyle(
-                    selection == tab ? SurgeColors.card : SurgeInk.secondary(contrastLevel)
+                    selection == tab
+                        ? SurgeColors.card(for: colorScheme)
+                        : SurgeInk.secondary(for: colorScheme, contrast: contrastLevel)
                 )
                 .frame(maxWidth: .infinity, minHeight: SurgeUIStyle.tabContentHeight)
                 .background {
                     if selection == tab {
                         Capsule()
-                            .fill(SurgeInk.primary())
+                            .fill(SurgeInk.primary(for: colorScheme))
                             .matchedGeometryEffect(id: "pill", in: namespace)
                     }
                 }

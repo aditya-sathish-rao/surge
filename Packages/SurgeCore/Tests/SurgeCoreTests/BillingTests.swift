@@ -238,7 +238,7 @@ struct BillingTests {
     }
 
     @Test func aFixedWindowResetsOnItsGridAndClearsTheBurn() {
-        var window = QuotaWindow(preset: .claudePro, style: .reset, interval: 5 * 3600, limitUSD: 20)
+        let window = QuotaWindow(preset: .claudePro, style: .reset, interval: 5 * 3600, limitUSD: 20)
         var state = QuotaWindowState(window: window, startedAt: Self.referenceDate)
         state.book(4.00)
 
@@ -256,7 +256,7 @@ struct BillingTests {
     }
 
     @Test func aRollingWindowReanchorsWhenItExpiresAndKeepsItsBurnInsideTheWindow() {
-        var window = QuotaWindow(preset: .custom, style: .rolling, interval: 3600, limitUSD: 10)
+        let window = QuotaWindow(preset: .custom, style: .rolling, interval: 3600, limitUSD: 10)
         var state = QuotaWindowState(window: window, startedAt: Self.referenceDate)
         state.book(3.50)
         let bookTime = Self.referenceDate.addingTimeInterval(1800)
@@ -283,5 +283,70 @@ struct BillingTests {
         #expect(state.headroomUSD == 0)
         #expect(state.percentUsed == 100)
         #expect(state.isOverWindow)
+    }
+}
+
+@Suite("Provider presets and harnesses")
+struct BillingExpansionTests {
+    @Test func antigravityHarnessAndNewProviderAccountsResolveCleanly() {
+        #expect(HarnessIdentity.Kind.antigravity.rawValue == "antigravity")
+        #expect(HarnessIdentity.Kind.antigravity.name == "Antigravity")
+
+        let codex = BillingResolver.attribution(
+            harness: .codex,
+            modelName: "gpt-5-codex",
+            configuration: .standard
+        )
+        #expect(codex.account?.id == "openai")
+        #expect(
+            BillingResolver.attribution(
+                harness: .codex,
+                modelName: "o3",
+                configuration: .standard
+            ).account?.id == "openai"
+        )
+        #expect(
+            BillingResolver.attribution(
+                harness: .antigravity,
+                modelName: "gemini-4-hydrogen-medium",
+                configuration: .standard
+            ).account?.id == "google"
+        )
+        #expect(
+            BillingResolver.attribution(
+                harness: .generic,
+                modelName: "openai/gpt-4o",
+                configuration: .standard
+            ).account?.id == "openrouter"
+        )
+        #expect(
+            BillingResolver.attribution(
+                harness: .generic,
+                modelName: "google/gemini-2.5-pro",
+                configuration: .standard
+            ).account?.id == "openrouter"
+        )
+    }
+
+    @Test func providerPresetsCarryTheirProviderAndDefaults() {
+        let chatgptPlus = QuotaWindow(preset: .chatgptPlus)
+        let chatgptPro = QuotaWindow(preset: .chatgptPro)
+        let googleAIPro = QuotaWindow(preset: .googleAIPro)
+        let googleAIUltra = QuotaWindow(preset: .googleAIUltra)
+
+        #expect(chatgptPlus.interval == 5 * 3600)
+        #expect(chatgptPlus.limitUSD == 20)
+        #expect(chatgptPro.limitUSD == 200)
+        #expect(googleAIPro.limitUSD == 20)
+        #expect(googleAIUltra.limitUSD == 250)
+
+        #expect(QuotaWindow.Preset.claudePro.provider == .anthropic)
+        #expect(QuotaWindow.Preset.claudeMax5x.provider == .anthropic)
+        #expect(QuotaWindow.Preset.claudeMax20x.provider == .anthropic)
+        #expect(QuotaWindow.Preset.chatgptPlus.provider == .openai)
+        #expect(QuotaWindow.Preset.chatgptPro.provider == .openai)
+        #expect(QuotaWindow.Preset.googleAIPro.provider == .google)
+        #expect(QuotaWindow.Preset.googleAIUltra.provider == .google)
+        #expect(QuotaWindow.Preset.custom.provider == nil)
     }
 }

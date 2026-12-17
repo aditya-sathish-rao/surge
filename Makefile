@@ -2,7 +2,7 @@ PACKAGES := SurgeCore SurgeIngestTailer SurgeIngestProxy SurgeWallets SurgeUI Su
 FORMAT_PATHS := App/SurgeMenuBarApp Widget/SurgeWidget Widget/SurgeWidgetTests Widget/Package.swift Packages/*/Sources Packages/*/Tests Packages/*/Package.swift
 APP := build/Build/Products/Debug/Surge.app
 
-.PHONY: project build run stop test lint format
+.PHONY: project build run stop test lint format release
 
 project:
 	xcodegen generate
@@ -19,6 +19,8 @@ stop:
 
 test:
 	@for p in $(PACKAGES); do echo "== $$p"; swift test --package-path Packages/$$p || exit 1; done
+	@echo "== Widget"
+	swift test --package-path Widget --scratch-path build/widget-tests
 
 lint:
 	swiftlint lint --strict
@@ -26,3 +28,6 @@ lint:
 
 format:
 	swift-format format --in-place --recursive $(FORMAT_PATHS)
+
+release:
+	./scripts/release.sh

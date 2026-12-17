@@ -5,11 +5,15 @@ import SwiftUI
 /// The placeholder before first data: grey capsules for meters and grey bars for text.
 struct WidgetPlaceholderView: View {
     let layout: WidgetLayout
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
     @Environment(\.surgeAppearance) private var appearance
 
     private var fill: Color {
-        WidgetStyle.skeletonFill(WidgetStyle.contrast(appearance, system: systemContrast))
+        WidgetStyle.skeletonFill(
+            for: colorScheme,
+            contrast: WidgetStyle.contrast(appearance, system: systemContrast)
+        )
     }
 
     var body: some View {

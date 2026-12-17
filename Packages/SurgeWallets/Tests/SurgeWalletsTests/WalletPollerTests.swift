@@ -193,6 +193,30 @@ struct WalletParsingTests {
             try OpenRouterBalanceParser().balance(from: Data(WalletFixtures.malformed.utf8))
         }
     }
+
+    @Test("OpenRouter parser decodes label and daily, weekly, monthly usage")
+    func openRouterDecodesLabelAndPeriodUsage() throws {
+        let body = """
+            {
+                "data": {
+                    "label": "Workers Key",
+                    "usage": 12.5,
+                    "usage_daily": 1.25,
+                    "usage_weekly": 4.75,
+                    "usage_monthly": 10.0,
+                    "limit": 50.0
+                }
+            }
+            """
+        let balance = try OpenRouterBalanceParser().balance(from: Data(body.utf8))
+        #expect(balance.amountUSD == 37.5)
+        #expect(balance.usageUSD == 12.5)
+        #expect(balance.kind == .keyLimit)
+        #expect(balance.label == "Workers Key")
+        #expect(balance.usageDailyUSD == 1.25)
+        #expect(balance.usageWeeklyUSD == 4.75)
+        #expect(balance.usageMonthlyUSD == 10.0)
+    }
 }
 
 @Suite("Wallet backoff")

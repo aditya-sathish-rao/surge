@@ -43,8 +43,8 @@ private struct MetadataOnlyReader: TranscriptFileReader {
 @Test func everySourceDeclaresWhatItCanSupply() {
     let tailer = TranscriptTailer()
     let sources = tailer.sources
-    #expect(sources.map(\.kind) == [.claudeCode, .piAgent])
-    #expect(sources.map(\.provider) == ["anthropic", ""])
+    #expect(sources.map(\.kind) == [.claudeCode, .piAgent, .antigravity, .codex])
+    #expect(sources.map(\.provider) == ["anthropic", "", "google", "openai"])
 
     let claude = sources[0].capabilities
     #expect(claude.transport == .appendOnlyJSONLFile)
@@ -62,6 +62,22 @@ private struct MetadataOnlyReader: TranscriptFileReader {
     #expect(piCapabilities.providesCost)
     #expect(piCapabilities.providesParentSessionLink == false)
     #expect(piCapabilities.providesCompactionMarkers == false)
+
+    let antigravityCapabilities = sources[2].capabilities
+    #expect(antigravityCapabilities.transport == .appendOnlyJSONLFile)
+    #expect(antigravityCapabilities.checkpoint == .byteOffset)
+    #expect(antigravityCapabilities.providesUsage)
+    #expect(antigravityCapabilities.providesCost == false)
+    #expect(antigravityCapabilities.providesParentSessionLink == false)
+    #expect(antigravityCapabilities.providesCompactionMarkers == false)
+
+    let codexCapabilities = sources[3].capabilities
+    #expect(codexCapabilities.transport == .appendOnlyJSONLFile)
+    #expect(codexCapabilities.checkpoint == .byteOffset)
+    #expect(codexCapabilities.providesUsage)
+    #expect(codexCapabilities.providesCost == false)
+    #expect(codexCapabilities.providesParentSessionLink == false)
+    #expect(codexCapabilities.providesCompactionMarkers == false)
 }
 
 @Test func claudeCostsAreReportedAsLocalEstimates() async throws {

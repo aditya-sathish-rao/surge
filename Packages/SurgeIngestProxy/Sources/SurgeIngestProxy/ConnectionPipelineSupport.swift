@@ -58,7 +58,8 @@ extension ConnectionPipeline {
             modelName: request.modelName ?? "unknown",
             projectPath: client.projectPath,
             parentSessionID: client.parentSessionID,
-            occurredAt: clock()
+            occurredAt: clock(),
+            keyFingerprint: request.keyFingerprint
         )
     }
 

@@ -6,12 +6,44 @@ public enum SurgeColors {
     public static let tile = Color(hex: 0x262627)
     public static let lime = Color(hex: 0xDFE301)
     public static let green = Color(hex: 0x03C37B)
+    public static let emerald = Color(hex: 0x0D9674)
+    public static let cobalt = Color(hex: 0x367AF6)
     public static let magenta = Color(hex: 0xFF79FB)
     public static let violet = Color(hex: 0xA86BD6)
     public static let alert = Color(hex: 0xFF7D6B)
     public static let caution = Color(hex: 0xFFAA4F)
     public static let hairline = Color.white.opacity(0.15)
     public static let hairlineIncreasedContrast = Color.white.opacity(0.35)
+
+    public static func card(for scheme: ColorScheme) -> Color {
+        switch scheme {
+        case .light: Color(hex: 0xFFFFFF)
+        case .dark: card
+        @unknown default: card
+        }
+    }
+
+    public static func tile(for scheme: ColorScheme) -> Color {
+        switch scheme {
+        case .light: Color(hex: 0xF2F2F5)
+        case .dark: tile
+        @unknown default: tile
+        }
+    }
+
+    public static func hairline(
+        for scheme: ColorScheme,
+        contrast: ColorSchemeContrast = .standard
+    ) -> Color {
+        switch scheme {
+        case .light:
+            Color.black.opacity(contrast == .increased ? 0.25 : 0.10)
+        case .dark:
+            contrast == .increased ? hairlineIncreasedContrast : hairline
+        @unknown default:
+            contrast == .increased ? hairlineIncreasedContrast : hairline
+        }
+    }
 }
 
 extension Color {
@@ -26,6 +58,8 @@ extension Provider {
         case .anthropic: SurgeColors.lime
         case .deepseek: SurgeColors.green
         case .openrouter: SurgeColors.magenta
+        case .openai: SurgeColors.emerald
+        case .google: SurgeColors.cobalt
         case .other: SurgeColors.violet
         }
     }
@@ -42,6 +76,42 @@ public enum SurgeInk {
 
     public static func tertiary(_ contrast: ColorSchemeContrast = .standard) -> Color {
         .white.opacity(contrast == .increased ? 0.75 : 0.55)
+    }
+
+    public static func primary(for scheme: ColorScheme) -> Color {
+        switch scheme {
+        case .light: Color(hex: 0x161617)
+        case .dark: primary()
+        @unknown default: primary()
+        }
+    }
+
+    public static func secondary(
+        for scheme: ColorScheme,
+        contrast: ColorSchemeContrast = .standard
+    ) -> Color {
+        switch scheme {
+        case .light:
+            Color(hex: contrast == .increased ? 0x2C2C32 : 0x4A4A52)
+        case .dark:
+            secondary(contrast)
+        @unknown default:
+            secondary(contrast)
+        }
+    }
+
+    public static func tertiary(
+        for scheme: ColorScheme,
+        contrast: ColorSchemeContrast = .standard
+    ) -> Color {
+        switch scheme {
+        case .light:
+            Color(hex: contrast == .increased ? 0x4A4A52 : 0x6E6E77)
+        case .dark:
+            tertiary(contrast)
+        @unknown default:
+            tertiary(contrast)
+        }
     }
 }
 

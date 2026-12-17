@@ -50,6 +50,30 @@ public struct BalanceUnavailableReason: Codable, Sendable, Equatable {
     }
 }
 
+/// Metadata for a named API key stored in Keychain, never carrying the raw secret.
+public struct NamedAPIKey: Identifiable, Codable, Sendable, Equatable, Hashable {
+    public let id: String
+    public let provider: Provider
+    public let label: String
+    /// SHA-256 hex prefix of the raw key, used for proxy attribution without exposing the secret.
+    public let keyFingerprint: String?
+    public let softLimitUSD: Double?
+
+    public init(
+        id: String,
+        provider: Provider,
+        label: String,
+        keyFingerprint: String? = nil,
+        softLimitUSD: Double? = nil
+    ) {
+        self.id = id
+        self.provider = provider
+        self.label = label
+        self.keyFingerprint = keyFingerprint
+        self.softLimitUSD = softLimitUSD
+    }
+}
+
 public struct AccountBalance: Identifiable, Codable, Sendable, Equatable {
     public let provider: String
     public let amountUSD: Double?
@@ -63,6 +87,13 @@ public struct AccountBalance: Identifiable, Codable, Sendable, Equatable {
     /// A subscription account reports a window instead of a balance. When this is set the row
     /// shows burn and headroom, and it never reads as an unavailable balance.
     public let quotaWindow: QuotaWindowState?
+    /// Distinguishes multiple keys under the same provider.
+    public let accountID: String?
+    /// Human-readable label for a multi-key balance row (e.g. `"OpenRouter · Workers"`).
+    public let displayName: String?
+    public let usageDailyUSD: Double?
+    public let usageWeeklyUSD: Double?
+    public let usageMonthlyUSD: Double?
 
     public init(
         provider: String,
@@ -71,7 +102,12 @@ public struct AccountBalance: Identifiable, Codable, Sendable, Equatable {
         kind: BalanceKind = .wallet,
         usageUSD: Double? = nil,
         unavailableReason: BalanceUnavailableReason? = nil,
-        quotaWindow: QuotaWindowState? = nil
+        quotaWindow: QuotaWindowState? = nil,
+        accountID: String? = nil,
+        displayName: String? = nil,
+        usageDailyUSD: Double? = nil,
+        usageWeeklyUSD: Double? = nil,
+        usageMonthlyUSD: Double? = nil
     ) {
         self.provider = provider
         self.amountUSD = amountUSD
@@ -80,9 +116,14 @@ public struct AccountBalance: Identifiable, Codable, Sendable, Equatable {
         self.usageUSD = usageUSD
         self.unavailableReason = unavailableReason
         self.quotaWindow = quotaWindow
+        self.accountID = accountID
+        self.displayName = displayName
+        self.usageDailyUSD = usageDailyUSD
+        self.usageWeeklyUSD = usageWeeklyUSD
+        self.usageMonthlyUSD = usageMonthlyUSD
     }
 
-    public var id: String { provider }
+    public var id: String { accountID ?? provider }
 
     public var isAvailable: Bool { amountUSD != nil || quotaWindow != nil }
 
@@ -100,6 +141,11 @@ public struct AccountBalance: Identifiable, Codable, Sendable, Equatable {
         case usageUSD
         case unavailableReason
         case quotaWindow
+        case accountID
+        case displayName
+        case usageDailyUSD
+        case usageWeeklyUSD
+        case usageMonthlyUSD
     }
 
     /// A snapshot written before the balance kind existed still reads as a wallet balance.
@@ -112,6 +158,11 @@ public struct AccountBalance: Identifiable, Codable, Sendable, Equatable {
         usageUSD = try container.decodeIfPresent(Double.self, forKey: .usageUSD)
         unavailableReason = try container.decodeIfPresent(BalanceUnavailableReason.self, forKey: .unavailableReason)
         quotaWindow = try container.decodeIfPresent(QuotaWindowState.self, forKey: .quotaWindow)
+        accountID = try container.decodeIfPresent(String.self, forKey: .accountID)
+        displayName = try container.decodeIfPresent(String.self, forKey: .displayName)
+        usageDailyUSD = try container.decodeIfPresent(Double.self, forKey: .usageDailyUSD)
+        usageWeeklyUSD = try container.decodeIfPresent(Double.self, forKey: .usageWeeklyUSD)
+        usageMonthlyUSD = try container.decodeIfPresent(Double.self, forKey: .usageMonthlyUSD)
     }
 }
 

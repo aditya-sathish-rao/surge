@@ -67,6 +67,9 @@ public struct TurnAppended: Codable, Sendable, Equatable {
     /// The amount the harness itself computed for this turn, when the record carried one. pi writes
     /// this on every message, so a turn the local price table cannot price is still not free.
     public let turnHarnessReportedUSD: Double?
+    /// The provider that billed this turn, when known (e.g. `"openrouter"`, `"deepseek"`).
+    /// Nil when the source cannot say or the turn predates per-turn provider tracking.
+    public let provider: String?
 
     public init(
         sessionID: String,
@@ -79,7 +82,8 @@ public struct TurnAppended: Codable, Sendable, Equatable {
         eventID: String? = nil,
         harnessReportedCostUSD: Double? = nil,
         turnProviderReportedUSD: Double? = nil,
-        turnHarnessReportedUSD: Double? = nil
+        turnHarnessReportedUSD: Double? = nil,
+        provider: String? = nil
     ) {
         self.sessionID = sessionID
         self.modelName = modelName
@@ -92,6 +96,7 @@ public struct TurnAppended: Codable, Sendable, Equatable {
         self.harnessReportedCostUSD = harnessReportedCostUSD
         self.turnProviderReportedUSD = turnProviderReportedUSD
         self.turnHarnessReportedUSD = turnHarnessReportedUSD
+        self.provider = provider
     }
 }
 
@@ -110,6 +115,8 @@ public struct WorkerDescriptor: Identifiable, Codable, Sendable, Equatable {
     public let occurredAt: Date
     /// A proxy worker is not a harness: it is whatever program pointed its base URL at Surge.
     public let harness: HarnessIdentity?
+    /// SHA-256 hex prefix of the API key used by this worker, when available.
+    public let keyFingerprint: String?
 
     public init(
         id: String,
@@ -118,7 +125,8 @@ public struct WorkerDescriptor: Identifiable, Codable, Sendable, Equatable {
         projectPath: String,
         parentSessionID: String?,
         occurredAt: Date,
-        harness: HarnessIdentity? = nil
+        harness: HarnessIdentity? = nil,
+        keyFingerprint: String? = nil
     ) {
         self.id = id
         self.provider = provider
@@ -127,6 +135,7 @@ public struct WorkerDescriptor: Identifiable, Codable, Sendable, Equatable {
         self.parentSessionID = parentSessionID
         self.occurredAt = occurredAt
         self.harness = harness
+        self.keyFingerprint = keyFingerprint
     }
 }
 
@@ -143,6 +152,8 @@ public struct ProxyUsage: Codable, Sendable, Equatable {
     public let currentContextTokens: Int
     public let occurredAt: Date
     public let reportedCostUSD: Double?
+    /// SHA-256 hex prefix of the API key used for this request, when available.
+    public let keyFingerprint: String?
 
     public init(
         workerID: String,
@@ -153,7 +164,8 @@ public struct ProxyUsage: Codable, Sendable, Equatable {
         cacheHitTokens: Int,
         currentContextTokens: Int,
         occurredAt: Date,
-        reportedCostUSD: Double? = nil
+        reportedCostUSD: Double? = nil,
+        keyFingerprint: String? = nil
     ) {
         self.workerID = workerID
         self.provider = provider
@@ -164,6 +176,7 @@ public struct ProxyUsage: Codable, Sendable, Equatable {
         self.currentContextTokens = currentContextTokens
         self.occurredAt = occurredAt
         self.reportedCostUSD = reportedCostUSD
+        self.keyFingerprint = keyFingerprint
     }
 }
 

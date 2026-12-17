@@ -26,6 +26,17 @@ struct ContrastTests {
         #expect(textPairs.allSatisfy { $0.minimumRatio == 4.5 })
     }
 
+    @Test func lightModeTextPairsMeetFourPointFiveToOne() throws {
+        let lightPairs = SurgeContrastPairs.lightTextPairs
+        #expect(lightPairs.count == 10)
+        #expect(lightPairs.allSatisfy { $0.kind == .text })
+        #expect(lightPairs.allSatisfy { $0.minimumRatio == 4.5 })
+        for pair in lightPairs {
+            let value = try #require(pair.ratio)
+            #expect(pair.passes, "\(pair.name) is \(value):1, below \(pair.minimumRatio):1")
+        }
+    }
+
     @Test func graphicsAreCheckedAtThreeToOne() throws {
         let graphics = SurgeContrastPairs.graphicPairs
         #expect(graphics.allSatisfy { $0.kind == .graphic })
@@ -50,6 +61,16 @@ struct ContrastTests {
 
             let tertiaryStandard = try ratio(SurgeInk.tertiary(.standard), on: surface)
             let tertiaryIncreased = try ratio(SurgeInk.tertiary(.increased), on: surface)
+            #expect(tertiaryIncreased > tertiaryStandard)
+        }
+
+        for surface in [SurgeColors.card(for: .light), SurgeColors.tile(for: .light)] {
+            let standard = try ratio(SurgeInk.secondary(for: .light, contrast: .standard), on: surface)
+            let increased = try ratio(SurgeInk.secondary(for: .light, contrast: .increased), on: surface)
+            #expect(increased > standard)
+
+            let tertiaryStandard = try ratio(SurgeInk.tertiary(for: .light, contrast: .standard), on: surface)
+            let tertiaryIncreased = try ratio(SurgeInk.tertiary(for: .light, contrast: .increased), on: surface)
             #expect(tertiaryIncreased > tertiaryStandard)
         }
     }

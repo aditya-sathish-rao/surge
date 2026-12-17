@@ -124,20 +124,20 @@ extension SurgeStateStore {
     func merge(balance update: BalanceUpdate) {
         switch update {
         case .loaded(let balance):
-            guard !isQuotaAccount(balance.provider) else {
+            guard !isQuotaAccount(balance.id) else {
                 // A subscription reports no balance. The window is the only row it has.
-                quotaPollDates[balance.provider] = balance.lastPolledAt
+                quotaPollDates[balance.id] = balance.lastPolledAt
                 return
             }
-            let previous = lastKnownBalancesUSD[balance.provider]
-            balanceRecords[balance.provider] = balance
+            let previous = lastKnownBalancesUSD[balance.id]
+            balanceRecords[balance.id] = balance
             // A poll that answered without an amount (a refused key, an odd response) says nothing
             // about what was spent. Only a real figure may move the baseline or close the window,
             // or the tokens spent while the poll was failing would lose their share of the next drop.
             guard let amount = balance.amountUSD else { return }
-            lastKnownBalancesUSD[balance.provider] = amount
+            lastKnownBalancesUSD[balance.id] = amount
             closeBalanceWindow(
-                accountID: balance.provider,
+                accountID: balance.id,
                 previousUSD: previous,
                 currentUSD: amount
             )

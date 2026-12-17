@@ -8,6 +8,7 @@ struct SmallWidgetView: View {
     let snapshot: SurgeSnapshot
     let filter: WidgetWorkspaceFilter
     let now: Date
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.surgeAppearance) private var appearance
@@ -62,12 +63,12 @@ struct SmallWidgetView: View {
                 Text("\(working)")
                     .font(WidgetStyle.readout)
                     .tracking(WidgetStyle.readoutTracking)
-                    .foregroundStyle(SurgeInk.primary())
+                    .foregroundStyle(SurgeInk.primary(for: colorScheme))
                     .monospacedDigit()
                     .contentTransition(reduceMotion ? .identity : .numericText())
                 Text(WidgetHeader.calmSubtitle(working: working, workspaceCount: workspaceCount))
                     .font(WidgetStyle.meta)
-                    .foregroundStyle(SurgeInk.secondary(contrastLevel))
+                    .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
                     .lineLimit(1)
             }
             .accessibilityElement(children: .ignore)
@@ -87,25 +88,26 @@ struct SmallWidgetView: View {
         return VStack(alignment: .leading, spacing: SurgeSpacing.space1) {
             Image(systemName: presentation.stateSymbol)
                 .font(SurgeTypography.sans(18))
-                .foregroundStyle(WidgetStyle.statusColor(for: presentation.status, contrast: contrastLevel))
+                .foregroundStyle(
+                    WidgetStyle.statusColor(for: presentation.status, scheme: colorScheme, contrast: contrastLevel))
                 .accessibilityHidden(true)
             Text(presentation.modelName)
                 .font(WidgetStyle.heroName)
-                .foregroundStyle(SurgeInk.primary())
+                .foregroundStyle(SurgeInk.primary(for: colorScheme))
                 .lineLimit(1)
             WidgetStatusText(
                 status: presentation.status,
-                color: WidgetStyle.statusColor(for: presentation.status, contrast: contrastLevel)
+                color: WidgetStyle.statusColor(for: presentation.status, scheme: colorScheme, contrast: contrastLevel)
             )
             .font(WidgetStyle.meta)
             Text(provenance(agent))
                 .font(WidgetStyle.meta)
-                .foregroundStyle(SurgeInk.secondary(contrastLevel))
+                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
                 .lineLimit(1)
             if others > 0 {
                 Text(WidgetHeader.othersNeeding(others))
                     .font(WidgetStyle.meta)
-                    .foregroundStyle(SurgeInk.tertiary(contrastLevel))
+                    .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: contrastLevel))
                     .lineLimit(1)
             }
         }

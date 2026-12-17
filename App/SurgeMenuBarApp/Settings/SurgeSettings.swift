@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SurgeCore
+import SurgeIngestTailer
 import SurgeStateStore
 
 /// The user's settings, stored in `UserDefaults` and read by the app at launch.
@@ -26,6 +27,8 @@ final class SurgeSettings {
         static let mutedAgents = "mutedAgentIDs"
         static let quotaWindows = "billingQuotaWindows"
         static let bindings = "billingBindings"
+        static let apiCredentials = "namedAPIKeys"
+        static let disabledSources = "disabledSourceIDs"
     }
 
     private let defaults: UserDefaults
@@ -55,6 +58,9 @@ final class SurgeSettings {
     var mutedAgentIDs: Set<String> {
         didSet { defaults.set(Array(mutedAgentIDs).sorted(), forKey: Key.mutedAgents) }
     }
+    var disabledSourceIDs: Set<String> {
+        didSet { defaults.set(Array(disabledSourceIDs).sorted(), forKey: Key.disabledSources) }
+    }
     /// A subscription account and the window it reports instead of a balance, keyed by account id.
     var quotaWindows: [String: QuotaWindow] {
         didSet {
@@ -69,11 +75,20 @@ final class SurgeSettings {
             onBillingChanged?()
         }
     }
+    /// Named API keys stored in the macOS Keychain, referenced here only by metadata and fingerprint.
+    var namedAPIKeys: [NamedAPIKey] {
+        didSet {
+            persist(namedAPIKeys.isEmpty ? nil : namedAPIKeys, forKey: Key.apiCredentials)
+            onAPIKeysChanged?()
+        }
+    }
 
     /// Set by the app model so recording a shortcut re-registers it immediately.
     var onShortcutChanged: (() -> Void)?
     /// Set by the app model so a billing change re-resolves the sessions already on screen.
     var onBillingChanged: (() -> Void)?
+    /// Set by callers that observe changes to named API key metadata.
+    var onAPIKeysChanged: (() -> Void)?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -84,8 +99,10 @@ final class SurgeSettings {
         emptyBalanceThreshold = defaults.object(forKey: Key.emptyBalance) as? Double ?? Self.defaultEmptyBalanceUSD
         shortcut = Self.decode(GlobalShortcut.self, from: defaults, key: Key.shortcut)
         mutedAgentIDs = Set(defaults.stringArray(forKey: Key.mutedAgents) ?? [])
+        disabledSourceIDs = Set(defaults.stringArray(forKey: Key.disabledSources) ?? [])
         quotaWindows = Self.decode([String: QuotaWindow].self, from: defaults, key: Key.quotaWindows) ?? [:]
         bindings = Self.decode([BillingBinding].self, from: defaults, key: Key.bindings) ?? []
+        namedAPIKeys = Self.decode([NamedAPIKey].self, from: defaults, key: Key.apiCredentials) ?? []
         hasLoaded = true
     }
 
@@ -129,35 +146,47 @@ final class SurgeSettings {
         bindings.removeAll { $0.id == id }
     }
 
+    func addNamedAPIKey(_ key: NamedAPIKey) {
+        namedAPIKeys.removeAll { $0.id == key.id }
+        namedAPIKeys.append(key)
+    }
+
+    func removeNamedAPIKey(id: String) {
+        namedAPIKeys.removeAll { $0.id == id }
+    }
+
     /// The accounts, bindings and windows the state store resolves against.
     ///
-    /// When a Claude subscription is configured it takes over the `anthropic` account, and the API
-    /// account stays available as `anthropic-api`. Both match `claude-*`, which is exactly the
-    /// case the user has to settle with a binding rather than have Surge guess.
+    /// When a vendor subscription is configured it takes over that vendor's account, and the API
+    /// account stays available as `<id>-api`. Both match the vendor's model prefixes, which is
+    /// the case the user settles with a binding rather than have Surge guess.
     func billingConfiguration() -> BillingConfiguration {
         var accounts = BillingAccount.standard
         var windows: [String: QuotaWindow] = [:]
-        if let window = quotaWindows["anthropic"] {
-            accounts.removeAll { $0.id == "anthropic" }
+        for accountID in Self.subscriptionAccountIDs {
+            guard let window = quotaWindows[accountID],
+                let baseAccount = BillingAccount.standard.first(where: { $0.id == accountID })
+            else { continue }
+            accounts.removeAll { $0.id == accountID }
             accounts.append(
                 BillingAccount(
-                    id: "anthropic",
-                    family: .anthropic,
-                    credentialRef: "anthropic",
+                    id: baseAccount.id,
+                    family: baseAccount.family,
+                    credentialRef: baseAccount.credentialRef,
                     authority: .quotaWindow,
-                    modelPrefixes: ["claude"]
+                    modelPrefixes: baseAccount.modelPrefixes
                 )
             )
             accounts.append(
                 BillingAccount(
-                    id: "anthropic-api",
-                    family: .anthropic,
-                    credentialRef: "anthropic",
+                    id: "\(baseAccount.id)-api",
+                    family: baseAccount.family,
+                    credentialRef: baseAccount.credentialRef,
                     authority: .harnessReported,
-                    modelPrefixes: ["claude"]
+                    modelPrefixes: baseAccount.modelPrefixes
                 )
             )
-            windows["anthropic"] = window
+            windows[accountID] = window
         }
         let knownIDs = Set(accounts.map(\.id))
         return BillingConfiguration(
@@ -166,6 +195,8 @@ final class SurgeSettings {
             quotaWindows: windows
         )
     }
+
+    private static let subscriptionAccountIDs = ["anthropic", "openai", "google"]
 
     func stallThreshold(for modelName: String) -> TimeInterval {
         if let override = stallOverrides[modelName] {
@@ -191,6 +222,39 @@ final class SurgeSettings {
         }
     }
 
+    func isSourceEnabled(_ kind: TranscriptSourceKind) -> Bool {
+        !disabledSourceIDs.contains(kind.rawValue)
+    }
+
+    func setSourceEnabled(_ enabled: Bool, for kind: TranscriptSourceKind) {
+        if enabled {
+            disabledSourceIDs.remove(kind.rawValue)
+        } else {
+            disabledSourceIDs.insert(kind.rawValue)
+        }
+    }
+
+    func detectedSources(fileManager: FileManager = .default) -> [DetectedSource] {
+        let home = fileManager.homeDirectoryForCurrentUser.path
+        return TranscriptSource.defaults.map { source in
+            DetectedSource(
+                kind: source.kind,
+                displayName: source.kind.displayName,
+                rootPath: Self.abbreviateHome(source.root.path, home: home),
+                isDetected: fileManager.fileExists(atPath: source.root.path),
+                isEnabled: isSourceEnabled(source.kind)
+            )
+        }
+    }
+
+    private static func abbreviateHome(_ path: String, home: String) -> String {
+        guard path.hasPrefix(home) else { return path }
+        let suffix = path.dropFirst(home.count)
+        if suffix.isEmpty { return "~" }
+        if suffix.hasPrefix("/") { return "~" + suffix }
+        return path
+    }
+
     private func persist<T: Encodable>(_ value: T?, forKey key: String) {
         guard hasLoaded else { return }
         guard let value else {
@@ -204,5 +268,27 @@ final class SurgeSettings {
     private static func decode<T: Decodable>(_ type: T.Type, from defaults: UserDefaults, key: String) -> T? {
         guard let data = defaults.data(forKey: key) else { return nil }
         return try? JSONDecoder().decode(type, from: data)
+    }
+}
+
+/// Detection and preference state for one built-in transcript source.
+struct DetectedSource: Identifiable, Sendable, Equatable {
+    let kind: TranscriptSourceKind
+    let displayName: String
+    let rootPath: String
+    let isDetected: Bool
+    let isEnabled: Bool
+
+    var id: String { kind.rawValue }
+}
+
+extension TranscriptSourceKind {
+    var displayName: String {
+        switch self {
+        case .claudeCode: "Claude Code"
+        case .codex: "Codex"
+        case .antigravity: "Antigravity"
+        case .piAgent: "pi"
+        }
     }
 }

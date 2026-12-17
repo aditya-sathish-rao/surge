@@ -51,6 +51,8 @@ struct SettingsView: View {
                 )
             }
 
+            SourcesSettingsSection(settings: settings)
+
             Section("Balances") {
                 LabeledContent("Low below") {
                     currencyField($settings.lowBalanceThreshold)
@@ -79,6 +81,8 @@ struct SettingsView: View {
                         + "the widget snapshot."
                 )
             }
+
+            APIKeysSettingsSection(model: model)
         }
         .formStyle(.grouped)
         .frame(width: 560, height: 760)

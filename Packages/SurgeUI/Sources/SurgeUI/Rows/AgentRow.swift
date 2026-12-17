@@ -5,6 +5,7 @@ import SwiftUI
 /// context label on the second. The whole row is a single VoiceOver element.
 public struct AgentRow: View {
     private let presentation: AgentRowPresentation
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
     @Environment(\.surgeAppearance) private var appearance
 
@@ -39,37 +40,92 @@ public struct AgentRow: View {
         HStack(spacing: SurgeSpacing.space1) {
             Image(systemName: presentation.stateSymbol)
                 .font(SurgeUIFont.rowMeta)
-                .foregroundStyle(SurgeUIStatusStyle.color(for: presentation.status, contrast: contrastLevel))
+                .foregroundStyle(
+                    SurgeUIStatusStyle.color(
+                        for: presentation.status,
+                        scheme: colorScheme,
+                        contrast: contrastLevel
+                    )
+                )
             Text(presentation.modelName)
                 .font(SurgeUIFont.rowName)
-                .foregroundStyle(SurgeInk.primary())
+                .foregroundStyle(SurgeInk.primary(for: colorScheme))
                 .lineLimit(1)
+                .layoutPriority(1)
+            if let harnessText = presentation.harnessText {
+                harnessBadge(harnessText)
+            }
             Spacer(minLength: SurgeSpacing.space1)
             Text(presentation.trailingText)
                 .font(SurgeUIFont.rowValue)
-                .foregroundStyle(SurgeInk.secondary(contrastLevel))
+                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
                 .monospacedDigit()
                 .lineLimit(1)
+                .layoutPriority(1)
         }
+    }
+
+    private func harnessBadge(_ title: String) -> some View {
+        HStack(spacing: 3) {
+            if let kind = resolvedHarnessKind {
+                HarnessIcon(kind: kind)
+            }
+            Text(title)
+                .font(SurgeTypography.label)
+                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 5)
+        .padding(.vertical, 1.5)
+        .background(
+            SurgeInk.primary(for: colorScheme).opacity(SurgeUIStyle.controlFillOpacity),
+            in: Capsule()
+        )
+        .overlay {
+            if contrastLevel == .increased {
+                Capsule()
+                    .strokeBorder(
+                        SurgeColors.hairline(for: colorScheme, contrast: .increased),
+                        lineWidth: SurgeUIStyle.contrastOutlineWidth
+                    )
+            }
+        }
+    }
+
+    private var resolvedHarnessKind: HarnessIdentity.Kind? {
+        guard let harnessText = presentation.harnessText else { return nil }
+        return HarnessIdentity.Kind.allCases.first { $0.name == harnessText }
     }
 
     private var secondLine: some View {
         HStack(spacing: SurgeSpacing.space2) {
             HStack(spacing: SurgeSpacing.space1) {
-                ProviderDot(provider: presentation.provider)
+                BrandIcon(
+                    brand: BrandKind.resolve(
+                        modelName: presentation.modelName,
+                        provider: presentation.provider,
+                        harness: resolvedHarnessKind
+                    ),
+                    size: BrandIcon.defaultSize
+                )
                 Text(presentation.provider.name)
                     .font(SurgeUIFont.rowMeta)
-                    .foregroundStyle(SurgeInk.secondary(contrastLevel))
+                    .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
                     .lineLimit(1)
             }
             .frame(width: SurgeUIStyle.providerColumnWidth, alignment: .leading)
             Fuse(presentation.fuse)
-            Text(presentation.fuse.contextLabel)
-                .font(SurgeUIFont.rowMeta)
-                .foregroundStyle(SurgeInk.secondary(contrastLevel))
-                .monospacedDigit()
-                .lineLimit(1)
-                .frame(width: SurgeUIStyle.contextLabelWidth, alignment: .leading)
+            HStack(spacing: SurgeSpacing.space1) {
+                if let ratio = presentation.fuse.fillRatio, let level = presentation.fuse.level {
+                    ContextGaugeIcon(ratio: ratio, level: level, size: BrandIcon.defaultSize)
+                }
+                Text(presentation.fuse.contextLabel)
+                    .font(SurgeUIFont.rowMeta)
+                    .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
+                    .monospacedDigit()
+                    .lineLimit(1)
+            }
+            .frame(width: SurgeUIStyle.contextLabelWidth, alignment: .leading)
         }
     }
 
@@ -85,7 +141,7 @@ public struct AgentRow: View {
     private var connector: some View {
         if case .subAgent = presentation.kind {
             Rectangle()
-                .fill(SurgeInk.secondary(contrastLevel))
+                .fill(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
                 .frame(width: SurgeUIStyle.connectionWidth)
                 .offset(x: SurgeUIStyle.subAgentIndent / 2)
                 .accessibilityHidden(true)

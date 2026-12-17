@@ -2,7 +2,7 @@ import SurgeCore
 import SurgeUI
 import SwiftUI
 
-/// The Billing section of Settings: which Claude plan reports a window, and the explicit bindings
+/// The Billing section of Settings: which vendor plans report a window, and the explicit bindings
 /// that settle a model two accounts could pay for.
 struct BillingSettingsSection: View {
     @Bindable var settings: SurgeSettings
@@ -13,34 +13,10 @@ struct BillingSettingsSection: View {
 
     var body: some View {
         Section("Accounts and billing") {
-            LabeledContent("Claude billing") {
-                Picker("Claude billing", selection: claudePlan) {
-                    Text("API account").tag("")
-                    ForEach(QuotaWindow.Preset.allCases, id: \.self) { preset in
-                        Text(preset.name).tag(preset.rawValue)
-                    }
-                }
-                .labelsHidden()
-                .frame(minWidth: 180)
+            ForEach(SubscriptionVendor.all) { vendor in
+                vendorBillingRows(vendor)
             }
-            if settings.quotaWindow(forAccount: "anthropic") != nil {
-                LabeledContent("Window length") {
-                    HStack(spacing: SurgeSpacing.space2) {
-                        TextField("Hours", value: windowHours, format: .number)
-                            .labelsHidden()
-                            .frame(width: 64)
-                            .multilineTextAlignment(.trailing)
-                        Text("hours")
-                            .font(SurgeTypography.meta)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                LabeledContent("Window budget") {
-                    TextField("Amount", value: windowBudget, format: .currency(code: "USD"))
-                        .labelsHidden()
-                        .frame(width: 96)
-                        .multilineTextAlignment(.trailing)
-                }
+            if !settings.quotaWindows.isEmpty {
                 caption(
                     "A plan reports no dollar balance. Surge shows burn and headroom against this "
                         + "budget for one window, so the row never reads as an unavailable balance."
@@ -62,6 +38,43 @@ struct BillingSettingsSection: View {
                     + "model id; when two do, Surge shows the harness's own figure and names no account."
             )
         }
+    }
+
+    @ViewBuilder
+    private func vendorBillingRows(_ vendor: SubscriptionVendor) -> some View {
+        LabeledContent(vendor.label) {
+            Picker(vendor.label, selection: planBinding(for: vendor.accountID)) {
+                Text("API account").tag("")
+                ForEach(presets(for: vendor.provider), id: \.self) { preset in
+                    Text(preset.name).tag(preset.rawValue)
+                }
+            }
+            .labelsHidden()
+            .frame(minWidth: 180)
+        }
+        if settings.quotaWindow(forAccount: vendor.accountID) != nil {
+            LabeledContent("Window length") {
+                HStack(spacing: SurgeSpacing.space2) {
+                    TextField("Hours", value: windowHours(for: vendor.accountID), format: .number)
+                        .labelsHidden()
+                        .frame(width: 64)
+                        .multilineTextAlignment(.trailing)
+                    Text("hours")
+                        .font(SurgeTypography.meta)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            LabeledContent("Window budget") {
+                TextField("Amount", value: windowBudget(for: vendor.accountID), format: .currency(code: "USD"))
+                    .labelsHidden()
+                    .frame(width: 96)
+                    .multilineTextAlignment(.trailing)
+            }
+        }
+    }
+
+    private func presets(for provider: Provider) -> [QuotaWindow.Preset] {
+        QuotaWindow.Preset.allCases.filter { $0.provider == provider || $0.provider == nil }
     }
 
     private var bindingEditor: some View {
@@ -103,40 +116,41 @@ struct BillingSettingsSection: View {
     }
 
     private func accountLabel(_ account: BillingAccount) -> String {
-        account.id == "anthropic-api" ? "\(account.name) API" : account.name
+        account.id.hasSuffix("-api") ? "\(account.name) API" : account.name
     }
 
     private func accountName(for id: String) -> String {
         billingAccounts.first { $0.id == id }.map(accountLabel) ?? id
     }
 
-    private var claudePlan: Binding<String> {
+    private func planBinding(for accountID: String) -> Binding<String> {
         Binding(
-            get: { settings.quotaWindow(forAccount: "anthropic")?.preset.rawValue ?? "" },
+            get: { settings.quotaWindow(forAccount: accountID)?.preset.rawValue ?? "" },
             set: { raw in
                 guard let preset = QuotaWindow.Preset(rawValue: raw) else {
-                    settings.setQuotaWindow(nil, forAccount: "anthropic")
+                    settings.setQuotaWindow(nil, forAccount: accountID)
                     return
                 }
-                let existing = settings.quotaWindow(forAccount: "anthropic")
+                let existing = settings.quotaWindow(forAccount: accountID)
+                let keepExistingDimensions = existing?.preset == preset
                 settings.setQuotaWindow(
                     QuotaWindow(
                         preset: preset,
                         style: existing?.style ?? .rolling,
-                        interval: existing?.interval,
-                        limitUSD: existing?.limitUSD
+                        interval: keepExistingDimensions ? existing?.interval : nil,
+                        limitUSD: keepExistingDimensions ? existing?.limitUSD : nil
                     ),
-                    forAccount: "anthropic"
+                    forAccount: accountID
                 )
             }
         )
     }
 
-    private var windowHours: Binding<Double> {
+    private func windowHours(for accountID: String) -> Binding<Double> {
         Binding(
-            get: { (settings.quotaWindow(forAccount: "anthropic")?.interval ?? 18_000) / 3600 },
+            get: { (settings.quotaWindow(forAccount: accountID)?.interval ?? 18_000) / 3600 },
             set: { hours in
-                guard let window = settings.quotaWindow(forAccount: "anthropic") else { return }
+                guard let window = settings.quotaWindow(forAccount: accountID) else { return }
                 settings.setQuotaWindow(
                     QuotaWindow(
                         preset: window.preset,
@@ -144,17 +158,17 @@ struct BillingSettingsSection: View {
                         interval: max(hours, 0.02) * 3600,
                         limitUSD: window.limitUSD
                     ),
-                    forAccount: "anthropic"
+                    forAccount: accountID
                 )
             }
         )
     }
 
-    private var windowBudget: Binding<Double> {
+    private func windowBudget(for accountID: String) -> Binding<Double> {
         Binding(
-            get: { settings.quotaWindow(forAccount: "anthropic")?.limitUSD ?? 20 },
+            get: { settings.quotaWindow(forAccount: accountID)?.limitUSD ?? 20 },
             set: { budget in
-                guard let window = settings.quotaWindow(forAccount: "anthropic") else { return }
+                guard let window = settings.quotaWindow(forAccount: accountID) else { return }
                 settings.setQuotaWindow(
                     QuotaWindow(
                         preset: window.preset,
@@ -162,7 +176,7 @@ struct BillingSettingsSection: View {
                         interval: window.interval,
                         limitUSD: max(budget, 0)
                     ),
-                    forAccount: "anthropic"
+                    forAccount: accountID
                 )
             }
         )
@@ -175,4 +189,18 @@ struct BillingSettingsSection: View {
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
     }
+}
+
+private struct SubscriptionVendor: Identifiable {
+    let accountID: String
+    let label: String
+    let provider: Provider
+
+    var id: String { accountID }
+
+    static let all: [SubscriptionVendor] = [
+        SubscriptionVendor(accountID: "anthropic", label: "Claude", provider: .anthropic),
+        SubscriptionVendor(accountID: "openai", label: "Codex (OpenAI)", provider: .openai),
+        SubscriptionVendor(accountID: "google", label: "Antigravity (Google)", provider: .google),
+    ]
 }

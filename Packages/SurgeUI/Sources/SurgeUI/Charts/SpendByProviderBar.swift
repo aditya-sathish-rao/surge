@@ -59,6 +59,7 @@ public enum SpendShares {
 /// A proportional bar with 1.5 pt separators and a legend of dot, name, amount and share.
 public struct SpendByProviderBar: View {
     private let shares: [SpendShare]
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
     @Environment(\.surgeAppearance) private var appearance
 
@@ -75,7 +76,7 @@ public struct SpendByProviderBar: View {
                 // A card with only a heading reads as broken. Say the day is empty instead.
                 Text("No spend today")
                     .font(SurgeUIFont.rowMeta)
-                    .foregroundStyle(SurgeInk.tertiary(contrastLevel))
+                    .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: contrastLevel))
             } else {
                 bar
                 VStack(alignment: .leading, spacing: SurgeSpacing.space1) {
@@ -110,15 +111,15 @@ public struct SpendByProviderBar: View {
             ProviderDot(provider: share.provider, size: SurgeUIStyle.legendDotSize)
             Text(share.provider.name)
                 .font(SurgeUIFont.rowMeta)
-                .foregroundStyle(SurgeInk.primary())
+                .foregroundStyle(SurgeInk.primary(for: colorScheme))
             Spacer(minLength: SurgeSpacing.space2)
             Text(share.amountText)
                 .font(SurgeUIFont.rowMeta)
-                .foregroundStyle(SurgeInk.secondary(contrastLevel))
+                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
                 .monospacedDigit()
             Text(share.percentText)
                 .font(SurgeUIFont.rowMeta)
-                .foregroundStyle(SurgeInk.secondary(contrastLevel))
+                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
                 .monospacedDigit()
                 .frame(width: SurgeUIStyle.percentColumnWidth, alignment: .trailing)
         }

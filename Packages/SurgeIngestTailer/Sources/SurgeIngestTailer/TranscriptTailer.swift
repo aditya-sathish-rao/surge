@@ -82,6 +82,10 @@ public actor TranscriptTailer: SessionTailing {
             ClaudeCodeAdapter(root: source.root, pricing: pricing, now: clock)
         case .piAgent:
             PiSessionAdapter(root: source.root, pricing: pricing, now: clock)
+        case .antigravity:
+            AntigravityAdapter(root: source.root, pricing: pricing, now: clock)
+        case .codex:
+            CodexAdapter(root: source.root, pricing: pricing, now: clock)
         }
     }
 
@@ -147,17 +151,33 @@ public actor TranscriptTailer: SessionTailing {
         from adapter: any TranscriptSourceAdapter,
         now: Date
     ) -> FileState {
-        FileState(
+        var reader = adapter.makeReader()
+        let offset = initialOffset(for: file, now: now)
+        var projectPath: String?
+        var provider = adapter.info.provider
+        var harnessVersion: String?
+        // Sessions resumed from EOF or a checkpoint skip line 1, where pi and Codex record `cwd`.
+        // Seed metadata from the first line without emitting any turn.
+        if offset > 0, let headerLine = Self.firstLine(of: file.url) {
+            let entry = reader.ingest(line: headerLine, at: now)
+            projectPath = entry.projectPath
+            if let entryProvider = entry.provider {
+                provider = entryProvider
+            }
+            harnessVersion = entry.harnessVersion
+        }
+        return FileState(
             sourceKind: adapter.info.kind,
-            provider: adapter.info.provider,
+            provider: provider,
             transport: adapter.info.capabilities.transport.harnessTransport,
             sessionID: file.sessionID,
             parentSessionID: file.parentSessionID,
-            projectPath: nil,
-            harnessVersion: nil,
+            projectPath: projectPath,
+            harnessVersion: harnessVersion,
+            modelContextWindow: nil,
             lastModelName: nil,
-            reader: adapter.makeReader(),
-            offset: initialOffset(for: file, now: now),
+            reader: reader,
+            offset: offset,
             pending: Data(),
             fileNumber: file.fileNumber,
             appeared: false,
@@ -166,6 +186,14 @@ public actor TranscriptTailer: SessionTailing {
             cost: SessionCostAccumulator(),
             seenEventIDs: []
         )
+    }
+
+    private static func firstLine(of url: URL) -> Data? {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        guard let chunk = try? handle.read(upToCount: 65_536), !chunk.isEmpty else { return nil }
+        guard let newline = chunk.firstIndex(of: 0x0A) else { return chunk }
+        return Data(chunk[chunk.startIndex..<newline])
     }
 
     /// A recently written transcript is read from the start so its first turn is visible at
@@ -200,6 +228,9 @@ public actor TranscriptTailer: SessionTailing {
         if let version = entry.harnessVersion, state.harnessVersion == nil {
             state.harnessVersion = version
         }
+        if let contextWindow = entry.modelContextWindow {
+            state.modelContextWindow = contextWindow
+        }
         if let uuid = entry.messageUUID {
             messageOwners[uuid] = state.sessionID
         }
@@ -221,24 +252,11 @@ public actor TranscriptTailer: SessionTailing {
             state.ended = false
             publishAppearance(of: state, modelName: turn.model, at: occurredAt)
         }
-        state.cost.add(turn.cost)
-        state.cost.recordHarnessTotal(turn.harnessCumulativeCostUSD)
-        sink.publish(
-            .turnAppended(
-                TurnAppended(
-                    sessionID: state.sessionID,
-                    modelName: turn.model,
-                    inputTokens: turn.inputTokens,
-                    outputTokens: turn.outputTokens,
-                    cacheHitTokens: turn.cacheHitTokens,
-                    currentContextTokens: turn.currentContextTokens,
-                    occurredAt: occurredAt,
-                    eventID: turn.eventID,
-                    harnessReportedCostUSD: turn.harnessCumulativeCostUSD,
-                    turnProviderReportedUSD: turn.cost.providerReportedUSD,
-                    turnHarnessReportedUSD: turn.cost.harnessReportedUSD
-                )
-            )
+        publishTurn(
+            turn,
+            provider: entry.provider ?? (state.provider.isEmpty ? nil : state.provider),
+            state: &state,
+            occurredAt: occurredAt
         )
     }
 
@@ -289,6 +307,34 @@ public actor TranscriptTailer: SessionTailing {
 }
 
 extension TranscriptTailer {
+    private func publishTurn(
+        _ turn: SourceTurn,
+        provider: String?,
+        state: inout FileState,
+        occurredAt: Date
+    ) {
+        state.cost.add(turn.cost)
+        state.cost.recordHarnessTotal(turn.harnessCumulativeCostUSD)
+        sink.publish(
+            .turnAppended(
+                TurnAppended(
+                    sessionID: state.sessionID,
+                    modelName: turn.model,
+                    inputTokens: turn.inputTokens,
+                    outputTokens: turn.outputTokens,
+                    cacheHitTokens: turn.cacheHitTokens,
+                    currentContextTokens: turn.currentContextTokens,
+                    occurredAt: occurredAt,
+                    eventID: turn.eventID,
+                    harnessReportedCostUSD: turn.harnessCumulativeCostUSD,
+                    turnProviderReportedUSD: turn.cost.providerReportedUSD,
+                    turnHarnessReportedUSD: turn.cost.harnessReportedUSD,
+                    provider: provider
+                )
+            )
+        )
+    }
+
     /// Reads the bytes that arrived since the last look, holding an unterminated line for the next
     /// write instead of parsing half of it.
     func read(_ file: SourceFile, from adapter: any TranscriptSourceAdapter, now: Date) {
@@ -297,6 +343,7 @@ extension TranscriptTailer {
             // The file was replaced, so the saved offset points into a different file.
             state.offset = 0
             state.pending = Data()
+            state.reader = adapter.makeReader()
         }
         if let current = file.fileNumber {
             state.fileNumber = current
@@ -305,6 +352,7 @@ extension TranscriptTailer {
             // The file was truncated; read it again from the start.
             state.offset = 0
             state.pending = Data()
+            state.reader = adapter.makeReader()
         }
         if file.size > state.offset, let data = read(from: file.url, offset: state.offset) {
             state.offset += UInt64(data.count)

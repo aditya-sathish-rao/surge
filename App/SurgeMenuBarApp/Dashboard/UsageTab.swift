@@ -12,7 +12,10 @@ struct UsageTab: View {
                 SurgeCard { SurgeEmptyState() }
             } else {
                 SurgeCard {
-                    ThroughputChart(samples: model.throughputSamples)
+                    ThroughputChart(
+                        samples: model.throughputSamples,
+                        tokenSummary: model.tokenSummary
+                    )
                 }
                 SurgeCard {
                     VStack(alignment: .leading, spacing: SurgeSpacing.section) {

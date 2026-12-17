@@ -87,4 +87,60 @@ struct SnapshotTests {
         #expect(BalanceUnavailableReason(.unreachable).text == "Could not reach provider")
         #expect(BalanceUnavailableReason(.unexpectedResponse).text == "Unexpected response")
     }
+
+    @Test func accountBalanceDecodesLegacyJSONAndRoundTripsMultiKeyFields() throws {
+        let legacy = """
+            {
+              "provider": "openrouter",
+              "amountUSD": 12.5,
+              "lastPolledAt": 761000000,
+              "kind": "wallet"
+            }
+            """
+        let decodedLegacy = try JSONDecoder().decode(AccountBalance.self, from: Data(legacy.utf8))
+        #expect(decodedLegacy.id == "openrouter")
+        #expect(decodedLegacy.accountID == nil)
+        #expect(decodedLegacy.displayName == nil)
+        #expect(decodedLegacy.usageDailyUSD == nil)
+        #expect(decodedLegacy.usageWeeklyUSD == nil)
+        #expect(decodedLegacy.usageMonthlyUSD == nil)
+
+        let multiKey = AccountBalance(
+            provider: "openrouter",
+            amountUSD: 8.25,
+            lastPolledAt: SurgeFixtures.referenceDate,
+            kind: .keyLimit,
+            usageUSD: 4.10,
+            accountID: "openrouter-workers",
+            displayName: "OpenRouter · Workers",
+            usageDailyUSD: 0.75,
+            usageWeeklyUSD: 2.50,
+            usageMonthlyUSD: 4.10
+        )
+        let data = try JSONEncoder().encode(multiKey)
+        let decoded = try JSONDecoder().decode(AccountBalance.self, from: data)
+        #expect(decoded == multiKey)
+        #expect(decoded.id == "openrouter-workers")
+        #expect(decoded.displayName == "OpenRouter · Workers")
+        #expect(decoded.usageDailyUSD == 0.75)
+        #expect(decoded.usageWeeklyUSD == 2.50)
+        #expect(decoded.usageMonthlyUSD == 4.10)
+    }
+
+    @Test func namedAPIKeyRoundTripsThroughJSON() throws {
+        let key = NamedAPIKey(
+            id: "key-1",
+            provider: .openrouter,
+            label: "Workers",
+            keyFingerprint: "a1b2c3d4",
+            softLimitUSD: 25.0
+        )
+        let data = try JSONEncoder().encode(key)
+        let decoded = try JSONDecoder().decode(NamedAPIKey.self, from: data)
+
+        #expect(decoded == key)
+        #expect(decoded.provider == .openrouter)
+        #expect(decoded.keyFingerprint == "a1b2c3d4")
+        #expect(decoded.softLimitUSD == 25.0)
+    }
 }

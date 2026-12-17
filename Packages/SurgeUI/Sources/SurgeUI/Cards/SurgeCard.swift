@@ -1,9 +1,10 @@
 import SurgeCore
 import SwiftUI
 
-/// The opaque dark card every surface puts its content in. The rim around it is the system's.
+/// The opaque card every surface puts its content in. The rim around it is the system's.
 public struct SurgeCard<Content: View>: View {
     private let content: Content
+    @Environment(\.colorScheme) private var colorScheme
 
     public init(@ViewBuilder content: () -> Content) {
         self.content = content()
@@ -13,7 +14,7 @@ public struct SurgeCard<Content: View>: View {
         content
             .padding(SurgeSpacing.cardPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(SurgeColors.card, in: RoundedRectangle(cornerRadius: SurgeRadius.card))
+            .background(SurgeColors.card(for: colorScheme), in: RoundedRectangle(cornerRadius: SurgeRadius.card))
     }
 }
 
@@ -21,6 +22,7 @@ public struct SurgeCard<Content: View>: View {
 public struct SurgeSectionLabel: View {
     private let text: String
     private let isWidget: Bool
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
     @Environment(\.surgeAppearance) private var appearance
 
@@ -35,7 +37,7 @@ public struct SurgeSectionLabel: View {
         Text(text.uppercased())
             .font(isWidget ? SurgeUIFont.widgetSectionLabel : SurgeUIFont.sectionLabel)
             .tracking(SurgeUIStyle.sectionLabelTracking)
-            .foregroundStyle(SurgeInk.tertiary(contrastLevel))
+            .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: contrastLevel))
             .accessibilityAddTraits(.isHeader)
     }
 }

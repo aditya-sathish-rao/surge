@@ -54,9 +54,11 @@ public struct AgentRowPresentation: Sendable, Equatable {
         )
         let providerName = agent.providerKind.name
         billingText = Self.billingText(for: agent)
-        harnessText = agent.harness?.kind.name
+        let resolvedHarness = agent.harness?.kind.name
+        harnessText = resolvedHarness
+        let harnessClause = resolvedHarness.map { ", via \($0)" } ?? ""
         accessibilityLabel =
-            "\(modelName), \(role), \(workspaceName), \(providerName). "
+            "\(modelName), \(role), \(workspaceName), \(providerName)\(harnessClause). "
             + "\(statusClause) \(fuse.contextClause).\(Self.costClause(for: agent, modelName: modelName))"
     }
 

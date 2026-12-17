@@ -33,19 +33,19 @@ enum WidgetStyle {
     static let skeletonOpacityIncreasedContrast: Double = 0.24
     static let maxLargeRows = 5
 
-    /// Waiting for you owns orange, stalled owns coral, a healthy agent is drawn in white.
-    static func statusColor(for status: AgentStatus, contrast: ColorSchemeContrast) -> Color {
+    /// Waiting for you owns orange, stalled owns coral, a healthy agent uses primary ink.
+    static func statusColor(for status: AgentStatus, scheme: ColorScheme, contrast: ColorSchemeContrast) -> Color {
         switch status {
         case .waitingForYou:
             SurgeColors.caution
         case .stalled:
             SurgeColors.alert
         case .working:
-            SurgeInk.primary()
+            SurgeInk.primary(for: scheme)
         case .compacting, .done, .noSignal:
-            SurgeInk.secondary(contrast)
+            SurgeInk.secondary(for: scheme, contrast: contrast)
         case .idle:
-            SurgeInk.tertiary(contrast)
+            SurgeInk.tertiary(for: scheme, contrast: contrast)
         }
     }
 
@@ -59,10 +59,11 @@ enum WidgetStyle {
 
     /// The placeholder is the only surface that has no text to carry contrast, so it steps its
     /// own fill up instead of relying on a label.
-    static func skeletonFill(_ contrast: ColorSchemeContrast) -> Color {
-        SurgeInk.primary().opacity(
+    static func skeletonFill(for scheme: ColorScheme, contrast: ColorSchemeContrast) -> Color {
+        SurgeInk.primary(for: scheme).opacity(
             contrast == .increased ? skeletonOpacityIncreasedContrast : skeletonOpacity
         )
+    }
     }
 
     static func contrast(_ appearance: SurgeAppearance?, system: ColorSchemeContrast) -> ColorSchemeContrast {

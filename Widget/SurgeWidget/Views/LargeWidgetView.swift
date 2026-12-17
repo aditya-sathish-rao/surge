@@ -8,6 +8,7 @@ struct LargeWidgetView: View {
     let snapshot: SurgeSnapshot
     let filter: WidgetWorkspaceFilter
     let now: Date
+    @Environment(\.colorScheme) private var colorScheme
 
     /// Settle for fewer rows rather than clipping the chart below the tree.
     private static let largeRowLimits = [
@@ -69,7 +70,7 @@ struct LargeWidgetView: View {
     private var spendChart: some View {
         DailySpendChart(days: snapshot.dailySpend, range: .sevenDays, isWidget: true)
             .padding(SurgeSpacing.space2)
-            .background(SurgeColors.tile, in: RoundedRectangle(cornerRadius: SurgeRadius.tile))
+            .background(SurgeColors.tile(for: colorScheme), in: RoundedRectangle(cornerRadius: SurgeRadius.tile))
             .accessibilityChartDescriptor(WidgetSpendChartDescriptor(days: snapshot.dailySpend))
     }
 }

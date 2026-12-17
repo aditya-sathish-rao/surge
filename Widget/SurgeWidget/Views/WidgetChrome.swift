@@ -10,6 +10,7 @@ struct WidgetHeaderRow: View {
     /// What the right side says when nothing needs you. The Small widget counts its agents, and a
     /// widget with no data at all says nothing rather than claiming every agent is working.
     var calmTrailing: String? = WidgetHeader.attention(needing: 0)
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
     @Environment(\.surgeAppearance) private var appearance
 
@@ -19,7 +20,7 @@ struct WidgetHeaderRow: View {
         HStack(spacing: 4) {
             Text(title)
                 .font(WidgetStyle.heading)
-                .foregroundStyle(SurgeInk.secondary(contrastLevel))
+                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
                 .lineLimit(1)
             Spacer(minLength: 4)
             if needsYou > 0 {
@@ -33,7 +34,7 @@ struct WidgetHeaderRow: View {
             } else if let calmTrailing {
                 Text(calmTrailing)
                     .font(WidgetStyle.heading)
-                    .foregroundStyle(SurgeInk.secondary(contrastLevel))
+                    .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
             }
         }
         .lineLimit(1)
@@ -45,6 +46,7 @@ struct WidgetHeaderRow: View {
 struct WidgetFreshnessCaption: View {
     let generatedAt: Date
     let now: Date
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
     @Environment(\.surgeAppearance) private var appearance
 
@@ -54,7 +56,7 @@ struct WidgetFreshnessCaption: View {
         if let caption = WidgetFreshness.caption(generatedAt: generatedAt, now: now) {
             Text(caption)
                 .font(WidgetStyle.meta)
-                .foregroundStyle(SurgeInk.tertiary(contrastLevel))
+                .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: contrastLevel))
                 .lineLimit(1)
         }
     }
@@ -66,6 +68,7 @@ struct WidgetBalancesRow: View {
     let balances: [AccountBalance]
     let now: Date
     var limit: Int = 3
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
     @Environment(\.surgeAppearance) private var appearance
 
@@ -86,15 +89,22 @@ struct WidgetBalancesRow: View {
             ProviderDot(provider: presentation.provider, size: 6)
             Text(presentation.providerName)
                 .font(WidgetStyle.balanceName)
-                .foregroundStyle(SurgeInk.secondary(contrastLevel))
+                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
             Text(presentation.amountText)
                 .font(WidgetStyle.balanceAmount)
-                .foregroundStyle(presentation.isUnavailable ? SurgeInk.secondary(contrastLevel) : SurgeInk.primary())
+                .foregroundStyle(
+                    presentation.isUnavailable
+                        ? SurgeInk.secondary(for: colorScheme, contrast: contrastLevel)
+                        : SurgeInk.primary(for: colorScheme)
+                )
                 .monospacedDigit()
             if let qualifier = presentation.qualifier {
                 Text(qualifier)
                     .font(WidgetStyle.meta)
-                    .foregroundStyle(presentation.qualifierColor ?? SurgeInk.secondary(contrastLevel))
+                    .foregroundStyle(
+                        presentation.qualifierColor
+                            ?? SurgeInk.secondary(for: colorScheme, contrast: contrastLevel)
+                    )
             }
         }
         .accessibilityElement(children: .ignore)

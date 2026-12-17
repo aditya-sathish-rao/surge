@@ -308,3 +308,60 @@ struct StoreBillingTests {
         #expect(try #require(agent("session-a", in: await pipelines.store.tree)).billingAccount?.id == "openrouter")
     }
 }
+
+@Suite("Mid-session provider switch")
+struct ProviderSwitchTests {
+    private func agent(_ id: String, in tree: StoreTree) -> AgentNode? {
+        tree.workspaces.flatMap { [$0.orchestrator] + $0.workers }.first { $0.id == id }
+    }
+
+    @Test func midSessionProviderSwitchUpdatesProviderKindAndAttribution() async throws {
+        let clock = TestClock(StoreFixture.referenceDate)
+        let billing = BillingConfiguration(
+            accounts: BillingAccount.standard,
+            bindings: [BillingBinding(harness: .piAgent, modelPrefix: "meta/", accountID: "openrouter")]
+        )
+        let pipelines = StoreFixture.pipelines(clock: clock, billing: billing)
+        let piHarness = HarnessIdentity(kind: .piAgent, sessionID: "session-pi", transport: .jsonl)
+
+        await pipelines.store.apply(
+            .sessionAppeared(
+                StoreFixture.session(
+                    "session-pi",
+                    model: "meta/muse-ember-1.1:free",
+                    provider: "openrouter",
+                    harness: piHarness,
+                    at: 0
+                )
+            )
+        )
+        let firstTurn = StoreFixture.turn(
+            "session-pi",
+            model: "meta/muse-ember-1.1:free",
+            input: 100,
+            output: 20,
+            at: 1,
+            provider: "openrouter"
+        )
+        await pipelines.store.apply(.turnAppended(firstTurn))
+        let initial = try #require(agent("session-pi", in: await pipelines.store.tree))
+        #expect(initial.provider == "openrouter")
+        #expect(initial.providerKind == .openrouter)
+        #expect(initial.billingAccount?.id == "openrouter")
+
+        let secondTurn = StoreFixture.turn(
+            "session-pi",
+            model: "deepseek-flash",
+            input: 200,
+            output: 40,
+            at: 2,
+            provider: "deepseek"
+        )
+        await pipelines.store.apply(.turnAppended(secondTurn))
+        let switched = try #require(agent("session-pi", in: await pipelines.store.tree))
+        #expect(switched.provider == "deepseek")
+        #expect(switched.providerKind == .deepseek)
+        #expect(switched.modelName == "deepseek-flash")
+        #expect(switched.billingAccount?.id == "deepseek")
+    }
+}

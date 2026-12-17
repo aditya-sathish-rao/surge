@@ -30,6 +30,46 @@ public struct AgentTokenTotals: Identifiable, Sendable, Equatable {
     }
 }
 
+/// Combined token totals for one workspace / swarm, with its orchestrator and workers.
+public struct WorkspaceTokenTotals: Identifiable, Sendable, Equatable {
+    public let id: UUID
+    public let name: String
+    public let orchestrator: AgentTokenTotals
+    public let workers: [AgentTokenTotals]
+    public let inputTokens: Int
+    public let outputTokens: Int
+    public let cacheHitTokens: Int
+
+    public init(workspace: WorkspaceSession) {
+        id = workspace.id
+        name = workspace.name
+        let orchestrator = AgentTokenTotals(agent: workspace.orchestrator, isSubAgent: false)
+        let workers = workspace.workers.map { AgentTokenTotals(agent: $0, isSubAgent: true) }
+        self.orchestrator = orchestrator
+        self.workers = workers
+        let all = [orchestrator] + workers
+        inputTokens = all.reduce(0) { $0 + $1.inputTokens }
+        outputTokens = all.reduce(0) { $0 + $1.outputTokens }
+        cacheHitTokens = all.reduce(0) { $0 + $1.cacheHitTokens }
+    }
+
+    public var cacheHitPercent: Int {
+        let denominator = inputTokens + cacheHitTokens
+        guard denominator > 0 else { return 0 }
+        return Int((Double(cacheHitTokens) / Double(denominator) * 100).rounded())
+    }
+
+    public var summaryText: String {
+        let input = TokenCountFormat.text(inputTokens)
+        let output = TokenCountFormat.text(outputTokens)
+        return "\(input) in · \(output) out · \(cacheHitPercent)% cache"
+    }
+
+    public static func make(for workspaces: [WorkspaceSession]) -> [WorkspaceTokenTotals] {
+        workspaces.map(WorkspaceTokenTotals.init(workspace:))
+    }
+}
+
 /// Token counts read the same on every machine: 152,000 is "152K", never a locale-specific lakh.
 public enum TokenCountFormat {
     private static let locale = Locale(identifier: "en_US")
@@ -39,30 +79,99 @@ public enum TokenCountFormat {
     }
 }
 
-/// Token totals by agent: input, output and cache hit counts for every session on screen.
+/// Token totals grouped by swarm/workspace, with collapsible per-agent breakdown when workers exist.
 public struct TokenTotalsList: View {
-    private let totals: [AgentTokenTotals]
+    private let workspaceTotals: [WorkspaceTokenTotals]
+    private let flatTotals: [AgentTokenTotals]
+    @State private var expandedWorkspaces: Set<UUID> = []
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
     @Environment(\.surgeAppearance) private var appearance
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var contrastLevel: ColorSchemeContrast { SurgeAccessibility.contrast(appearance, system: systemContrast) }
 
     public init(workspaces: [WorkspaceSession]) {
-        totals = AgentTokenTotals.make(for: workspaces)
+        workspaceTotals = WorkspaceTokenTotals.make(for: workspaces)
+        flatTotals = []
     }
 
     public init(totals: [AgentTokenTotals]) {
-        self.totals = totals
+        workspaceTotals = []
+        flatTotals = totals
     }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: SurgeSpacing.space2) {
             SurgeSectionLabel("Token totals")
-            header
-            ForEach(totals) { total in
-                row(total)
+            if workspaceTotals.isEmpty && !flatTotals.isEmpty {
+                header
+                ForEach(flatTotals) { total in
+                    row(total)
+                }
+            } else {
+                ForEach(workspaceTotals) { workspace in
+                    workspaceSection(workspace)
+                }
             }
         }
+    }
+
+    private func workspaceSection(_ workspace: WorkspaceTokenTotals) -> some View {
+        let isExpanded = expandedWorkspaces.contains(workspace.id)
+        return VStack(alignment: .leading, spacing: SurgeSpacing.space1) {
+            HStack(spacing: SurgeSpacing.space2) {
+                Text(workspace.name)
+                    .font(SurgeUIFont.rowName)
+                    .foregroundStyle(SurgeInk.primary(for: colorScheme))
+                    .lineLimit(1)
+                Spacer(minLength: SurgeSpacing.space2)
+                Text(workspace.summaryText)
+                    .font(SurgeUIFont.rowMeta)
+                    .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
+                    .monospacedDigit()
+                    .lineLimit(1)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(workspaceAccessibilityLabel(workspace))
+
+            if !workspace.workers.isEmpty {
+                workersToggle(workspace: workspace, isExpanded: isExpanded)
+                if isExpanded {
+                    header
+                    row(workspace.orchestrator)
+                    ForEach(workspace.workers) { worker in
+                        row(worker)
+                    }
+                }
+            }
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: isExpanded)
+    }
+
+    private func workersToggle(workspace: WorkspaceTokenTotals, isExpanded: Bool) -> some View {
+        let count = workspace.workers.count
+        let label = count == 1 ? "1 worker" : "\(count) workers"
+        return Button {
+            if isExpanded {
+                expandedWorkspaces.remove(workspace.id)
+            } else {
+                expandedWorkspaces.insert(workspace.id)
+            }
+        } label: {
+            HStack(spacing: SurgeSpacing.space1) {
+                Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                    .font(SurgeUIFont.sectionLabel)
+                Text(label)
+                    .font(SurgeUIFont.sectionLabel)
+                    .monospacedDigit()
+            }
+            .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: contrastLevel))
+            .padding(.vertical, 2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isExpanded ? "Hide \(label)" : "Show \(label)")
     }
 
     private var header: some View {
@@ -71,7 +180,7 @@ public struct TokenTotalsList: View {
             ForEach(columns, id: \.self) { column in
                 Text(column)
                     .font(SurgeUIFont.sectionLabel)
-                    .foregroundStyle(SurgeInk.tertiary(contrastLevel))
+                    .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: contrastLevel))
                     .frame(width: SurgeUIStyle.tokenColumnWidth, alignment: .trailing)
             }
         }
@@ -84,7 +193,7 @@ public struct TokenTotalsList: View {
                 ProviderDot(provider: total.provider)
                 Text(total.modelName)
                     .font(SurgeUIFont.rowName)
-                    .foregroundStyle(SurgeInk.primary())
+                    .foregroundStyle(SurgeInk.primary(for: colorScheme))
                     .lineLimit(1)
             }
             .padding(.leading, total.isSubAgent ? SurgeUIStyle.subAgentIndent : 0)
@@ -100,7 +209,7 @@ public struct TokenTotalsList: View {
     private func count(_ value: Int) -> some View {
         Text(TokenCountFormat.text(value))
             .font(SurgeUIFont.rowMeta)
-            .foregroundStyle(SurgeInk.secondary(contrastLevel))
+            .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
             .monospacedDigit()
             .frame(width: SurgeUIStyle.tokenColumnWidth, alignment: .trailing)
     }
@@ -110,5 +219,10 @@ public struct TokenTotalsList: View {
     private func accessibilityLabel(_ total: AgentTokenTotals) -> String {
         "\(total.modelName), \(total.inputTokens) input tokens, \(total.outputTokens) output tokens, "
             + "\(total.cacheHitTokens) cache hit tokens"
+    }
+
+    private func workspaceAccessibilityLabel(_ workspace: WorkspaceTokenTotals) -> String {
+        "\(workspace.name), \(workspace.inputTokens) input tokens, \(workspace.outputTokens) output tokens, "
+            + "\(workspace.cacheHitPercent) percent cache hit"
     }
 }
