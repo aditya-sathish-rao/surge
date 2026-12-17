@@ -49,6 +49,7 @@ struct CodexReader: TranscriptFileReader {
     private var projectPath: String?
     private var harnessVersion: String?
     private var previousTotalUsage: CodexTokenUsage?
+    private var lastContextTokens: Int = 0
 
     init(pricing: PricingTable) {
         self.pricing = pricing
@@ -73,6 +74,9 @@ struct CodexReader: TranscriptFileReader {
             }
             return SourceEntry(projectPath: projectPath, harnessVersion: harnessVersion)
         case "event_msg":
+            if record.payload?.type == "task_complete" {
+                return taskComplete(from: record)
+            }
             guard record.payload?.type == "token_count" else { return SourceEntry() }
             return turn(from: record)
         default:
@@ -107,6 +111,7 @@ struct CodexReader: TranscriptFileReader {
         let cacheHitTokens = max(0, turnUsage.cachedInputTokens)
         let outputTokens = max(0, turnUsage.outputTokens)
         let currentContextTokens = inputTokens + cacheHitTokens
+        lastContextTokens = currentContextTokens
         let cost =
             pricing.estimatedCostUSD(
                 forModel: modelName,
@@ -129,6 +134,25 @@ struct CodexReader: TranscriptFileReader {
             ),
             harnessVersion: harnessVersion,
             modelContextWindow: info.modelContextWindow
+        )
+    }
+
+    private func taskComplete(from record: CodexRecord) -> SourceEntry {
+        guard let modelName = model else { return SourceEntry() }
+        return SourceEntry(
+            projectPath: projectPath,
+            provider: CodexAdapter.provider,
+            turn: SourceTurn(
+                model: modelName,
+                inputTokens: 0,
+                outputTokens: 0,
+                cacheHitTokens: 0,
+                currentContextTokens: lastContextTokens,
+                occurredAt: record.timestamp.flatMap(TranscriptTimestamp.parse),
+                cost: .unavailable,
+                awaitsUser: true
+            ),
+            harnessVersion: harnessVersion
         )
     }
 }

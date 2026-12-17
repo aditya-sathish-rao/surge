@@ -329,7 +329,8 @@ extension TranscriptTailer {
                     harnessReportedCostUSD: turn.harnessCumulativeCostUSD,
                     turnProviderReportedUSD: turn.cost.providerReportedUSD,
                     turnHarnessReportedUSD: turn.cost.harnessReportedUSD,
-                    provider: provider
+                    provider: provider,
+                    awaitsUser: turn.awaitsUser
                 )
             )
         )

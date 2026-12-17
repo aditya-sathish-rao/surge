@@ -70,6 +70,24 @@ public struct TurnAppended: Codable, Sendable, Equatable {
     /// The provider that billed this turn, when known (e.g. `"openrouter"`, `"deepseek"`).
     /// Nil when the source cannot say or the turn predates per-turn provider tracking.
     public let provider: String?
+    /// True when the harness reports that the agent has finished responding and is waiting on the user.
+    public let awaitsUser: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case sessionID
+        case modelName
+        case inputTokens
+        case outputTokens
+        case cacheHitTokens
+        case currentContextTokens
+        case occurredAt
+        case eventID
+        case harnessReportedCostUSD
+        case turnProviderReportedUSD
+        case turnHarnessReportedUSD
+        case provider
+        case awaitsUser
+    }
 
     public init(
         sessionID: String,
@@ -83,7 +101,8 @@ public struct TurnAppended: Codable, Sendable, Equatable {
         harnessReportedCostUSD: Double? = nil,
         turnProviderReportedUSD: Double? = nil,
         turnHarnessReportedUSD: Double? = nil,
-        provider: String? = nil
+        provider: String? = nil,
+        awaitsUser: Bool = false
     ) {
         self.sessionID = sessionID
         self.modelName = modelName
@@ -97,6 +116,24 @@ public struct TurnAppended: Codable, Sendable, Equatable {
         self.turnProviderReportedUSD = turnProviderReportedUSD
         self.turnHarnessReportedUSD = turnHarnessReportedUSD
         self.provider = provider
+        self.awaitsUser = awaitsUser
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        sessionID = try container.decode(String.self, forKey: .sessionID)
+        modelName = try container.decode(String.self, forKey: .modelName)
+        inputTokens = try container.decode(Int.self, forKey: .inputTokens)
+        outputTokens = try container.decode(Int.self, forKey: .outputTokens)
+        cacheHitTokens = try container.decode(Int.self, forKey: .cacheHitTokens)
+        currentContextTokens = try container.decode(Int.self, forKey: .currentContextTokens)
+        occurredAt = try container.decode(Date.self, forKey: .occurredAt)
+        eventID = try container.decodeIfPresent(String.self, forKey: .eventID)
+        harnessReportedCostUSD = try container.decodeIfPresent(Double.self, forKey: .harnessReportedCostUSD)
+        turnProviderReportedUSD = try container.decodeIfPresent(Double.self, forKey: .turnProviderReportedUSD)
+        turnHarnessReportedUSD = try container.decodeIfPresent(Double.self, forKey: .turnHarnessReportedUSD)
+        provider = try container.decodeIfPresent(String.self, forKey: .provider)
+        awaitsUser = try container.decodeIfPresent(Bool.self, forKey: .awaitsUser) ?? false
     }
 }
 

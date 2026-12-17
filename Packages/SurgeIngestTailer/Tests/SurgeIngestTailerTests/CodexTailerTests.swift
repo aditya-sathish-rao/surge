@@ -103,6 +103,19 @@ private enum CodexFixtures {
         return try encode(record)
     }
 
+    static func taskComplete(timestamp: String = secondTimestamp) throws -> String {
+        let record: [String: Any] = [
+            "timestamp": timestamp,
+            "type": "event_msg",
+            "payload": [
+                "type": "task_complete",
+                "turn_id": "turn-1",
+                "last_agent_message": "SECRET_CODEX_RESPONSE_TEXT",
+            ],
+        ]
+        return try encode(record)
+    }
+
     static func usage(
         input: Int,
         cached: Int = 0,

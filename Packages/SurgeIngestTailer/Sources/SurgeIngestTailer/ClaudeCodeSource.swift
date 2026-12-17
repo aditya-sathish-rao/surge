@@ -83,7 +83,8 @@ struct ClaudeCodeReader: TranscriptFileReader {
                 occurredAt: turn.occurredAt,
                 cost: cost,
                 eventID: record.uuid,
-                harnessCumulativeCostUSD: harnessCumulativeUSD
+                harnessCumulativeCostUSD: harnessCumulativeUSD,
+                awaitsUser: turn.awaitsUser
             ),
             messageUUID: record.uuid,
             parentUUID: record.isSidechain == true ? record.parentUuid : nil,

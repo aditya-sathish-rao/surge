@@ -241,3 +241,32 @@ private func makeTailer(
     }
     await tailer.shutdown()
 }
+
+@Test func claudeCodeAwaitsUserReflectsStopReason() async throws {
+    let fixture = try TailerFixture()
+    defer { fixture.remove() }
+    let url = fixture.sessionURL(session: "session-1")
+    let toolUseTurn = try TranscriptFixtures.turn(
+        TurnFixture(input: 10, output: 2, stopReason: "tool_use")
+    )
+    let endTurn = try TranscriptFixtures.turn(
+        TurnFixture(
+            input: 20,
+            output: 4,
+            timestamp: "2026-11-18T10:00:05.000Z",
+            stopReason: "end_turn"
+        )
+    )
+    try fixture.append(toolUseTurn + "\n" + endTurn + "\n", to: url)
+
+    let tailer = makeTailer(fixture)
+    let recorder = EventRecorder(tailer.events())
+    await tailer.refresh()
+
+    let events = await recorder.wait(forCount: 3)
+    let turnEvents = turns(in: events)
+    #expect(turnEvents.count == 2)
+    #expect(turnEvents.first?.awaitsUser == false)
+    #expect(turnEvents.last?.awaitsUser == true)
+    await tailer.shutdown()
+}

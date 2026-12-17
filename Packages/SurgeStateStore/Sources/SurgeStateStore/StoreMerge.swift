@@ -81,6 +81,10 @@ extension SurgeStateStore {
             contextTokens: turn.currentContextTokens,
             maxContextWindow: priceBook.contextWindow(forModel: turn.modelName)
         )
+        if turn.awaitsUser, turn.occurredAt >= agent.phaseChangedAt {
+            agent.phase = .waitingForYou
+            agent.phaseChangedAt = turn.occurredAt
+        }
         let providerChanged = turn.provider != nil && agent.provider != previousProvider
         let modelChanged = agent.modelName != previousModelName
         if providerChanged || modelChanged {

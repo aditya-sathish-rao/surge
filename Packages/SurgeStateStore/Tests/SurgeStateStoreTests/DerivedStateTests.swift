@@ -70,6 +70,29 @@ struct DerivedStateTests {
         #expect(tree.workspaces.first?.orchestrator.status == .waitingForYou)
     }
 
+    @Test func awaitsUserTurnTransitionsToWaitingForYouWithoutStallingAndClearsOnNextTurn() async {
+        let clock = TestClock(StoreFixture.referenceDate)
+        let harness = StoreFixture.pipelines(clock: clock)
+        await harness.store.apply(.sessionAppeared(StoreFixture.session(at: 0)))
+
+        await harness.store.apply(
+            .turnAppended(StoreFixture.turn(output: 50, at: 10, awaitsUser: true))
+        )
+        var tree = await harness.store.tree
+        #expect(tree.workspaces.first?.orchestrator.status == .waitingForYou)
+
+        clock.advance(1_000)
+        await harness.store.refresh()
+        tree = await harness.store.tree
+        #expect(tree.workspaces.first?.orchestrator.status == .waitingForYou)
+
+        await harness.store.apply(
+            .turnAppended(StoreFixture.turn(output: 20, at: 1_010, awaitsUser: false))
+        )
+        tree = await harness.store.tree
+        #expect(tree.workspaces.first?.orchestrator.status == .working)
+    }
+
     // MARK: - Done window
 
     @Test func aDoneAgentStaysForTenMinutesThenExpires() async {

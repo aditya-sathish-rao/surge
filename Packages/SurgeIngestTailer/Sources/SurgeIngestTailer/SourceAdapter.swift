@@ -47,6 +47,8 @@ struct SourceTurn {
     let eventID: String?
     /// The harness's cumulative cost for the session at this turn, when it reports one.
     let harnessCumulativeCostUSD: Double?
+    /// True when the harness reports that the agent has finished responding and is waiting on the user.
+    let awaitsUser: Bool
 
     init(
         model: String,
@@ -57,7 +59,8 @@ struct SourceTurn {
         occurredAt: Date?,
         cost: TurnCost,
         eventID: String? = nil,
-        harnessCumulativeCostUSD: Double? = nil
+        harnessCumulativeCostUSD: Double? = nil,
+        awaitsUser: Bool = false
     ) {
         self.model = model
         self.inputTokens = inputTokens
@@ -68,6 +71,7 @@ struct SourceTurn {
         self.cost = cost
         self.eventID = eventID
         self.harnessCumulativeCostUSD = harnessCumulativeCostUSD
+        self.awaitsUser = awaitsUser
     }
 }
 

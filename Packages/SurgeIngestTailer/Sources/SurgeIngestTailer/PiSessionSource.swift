@@ -113,7 +113,8 @@ struct PiSessionReader: TranscriptFileReader {
                     inputTokens: inputTokens,
                     outputTokens: outputTokens,
                     cacheHitTokens: cacheReadTokens
-                )
+                ),
+                awaitsUser: message.stopReason == "stop" || message.stopReason == "end_turn"
             )
         )
     }
@@ -168,6 +169,7 @@ struct PiMessage: Decodable {
     let provider: String?
     let model: String?
     let usage: PiUsage?
+    let stopReason: String?
     /// A Unix timestamp in milliseconds.
     let timestamp: Double?
 }
