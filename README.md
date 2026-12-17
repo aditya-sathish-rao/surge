@@ -2,9 +2,7 @@
 
 A native macOS menu bar app and desktop widget that shows what your coding agents are doing right now: which ones are working, which are waiting on you, which have stalled, how full each context window is, how fast tokens are flowing, and what it has all cost today.
 
-Surge is built for the pattern of one orchestrator (for example Claude Code) fanning work out to cheaper or specialised models over DeepSeek and OpenRouter. It watches all of them in one place so you do not have to tail logs or open three billing dashboards.
-
-> Status: scaffolded. The Xcode project, package stubs and a placeholder menu bar item and widget build and run. No real features yet. See [Roadmap](#roadmap) and [`tasks/`](tasks/).
+Surge is built for running coding agents across multiple harnesses and subscriptions — Claude Code, Codex, Antigravity, and pi — alongside API/proxy workers on DeepSeek and OpenRouter. It watches all of them in one window so you do not have to tail logs or open multiple billing dashboards.
 
 ## Platform
 
@@ -16,9 +14,9 @@ Every surface reads from the same state and the same design system.
 
 | Surface | What it is |
 | --- | --- |
-| Menu bar item | A template glyph of up to four mini context meters for the busiest agents, with an optional short readout. Switches to an attention glyph the moment any agent needs you. Never animates. |
-| Popover and panel | A 360pt dashboard with three tabs: Agents, Usage and Spend. Drag it off the menu bar to detach it as a floating panel. |
-| Desktop widget | One widget, "Surge", in Small, Medium and Large. Small answers "is anything wrong?". Medium lists the four most urgent agents plus balances. Large shows the full agent tree, a 7-day spend chart and balances. |
+| Menu bar item | A single compact template icon (`bolt.fill`), switching to `exclamationmark.triangle.fill` when any agent needs you. Never animates. |
+| Popover and panel | A 360pt dashboard with native macOS Light and Dark themes and three tabs: Agents, Usage and Spend. Drag it off the menu bar to detach it as a floating panel. |
+| Desktop widget | One widget, "Surge", in Small, Medium and Large, adapting to Light and Dark appearances. Small answers "is anything wrong?". Medium lists the four most urgent agents plus plans/balances. Large shows the full agent tree, a 7-day spend chart and plans/balances. |
 | Notifications | Opt-in only, apart from "waiting for you" and an empty balance. Routine state never notifies. |
 
 ### Metrics
@@ -50,12 +48,15 @@ Sub-agents sit under their parent and never change the parent's state. Workspace
 Three independent pipelines feed one in-process state store, which drives all three surfaces.
 
 ```
-Claude Code  -> ~/.claude/projects/**/*.jsonl -> Pipeline A (transcript tailer)
-Workers      -> 127.0.0.1:8899 (local proxy)  -> Pipeline B (pass-through proxy) -> DeepSeek / OpenRouter
-Balance APIs <- poll every 60s                 -> Pipeline C (wallet poller)
+Claude Code  -> ~/.claude/projects/**/*.jsonl                        -> Pipeline A (transcript tailer)
+Codex        -> ~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl         -> Pipeline A (transcript tailer)
+Antigravity  -> ~/.gemini/antigravity/brain/*/.system_generated/logs -> Pipeline A (transcript tailer)
+pi           -> ~/.pi/agent/sessions/**/*.jsonl                      -> Pipeline A (transcript tailer)
+Workers      -> 127.0.0.1:8899 (local proxy)                         -> Pipeline B (pass-through proxy) -> DeepSeek / OpenRouter
+Balance APIs <- poll every 60s (configured API keys only)            -> Pipeline C (wallet poller)
 
 Pipelines A, B, C -> SurgeStateStore (actor) -> menu bar and popover (live, in-process)
-                                             -> App Group snapshot -> widget extension
+                                             -> snapshot -> widget extension
 ```
 
 - Menu bar and popover are fully live. They observe the state store directly, with no polling.

@@ -161,6 +161,7 @@ private struct AgentRowItem: View {
 
     private var detail: some View {
         VStack(alignment: .leading, spacing: SurgeSpacing.space1) {
+            detailLine("Model ID", agent.modelName, monospaced: true)
             detailLine("Spend", SurgeFormatting.spend(agent.spendFigure))
             if let billing = presentation.billingText {
                 detailLine("Billed to", billing)

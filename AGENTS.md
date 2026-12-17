@@ -13,15 +13,15 @@ Surge is a native macOS 14+ menu bar app and desktop widget that monitors coding
 
 ## Project state and decisions
 
-Current state: the scaffold is done. The Xcode project is generated from `project.yml`, the six Swift packages exist as empty stubs, and the app and widget targets are placeholders that build and run. Real work is split into `tasks/`, one file per work stream. Start with `tasks/README.md` for the order and rules.
+Current state: all six Swift packages, the menu bar app, and the Small/Medium/Large desktop widget are implemented and tested. Surge tails Claude Code, Codex, Antigravity, and pi transcripts alongside its local worker proxy and optional wallet balance polling.
 
 Decisions already made by the user. Do not reopen them:
 
 - The PRD v1.0 wins on every conflict with the TRD or the design file.
 - `docs/surge-design-system.html` (v0.2) is the only design reference. There is no other version.
-- The menu bar shows the PRD's short text readout (for example "1 Orch, 2 Workers, $1.42"), not a single number.
-- Surge is read-only. No Nudge Agent button, no action on any agent, no budget, no overall balance, no Claude plan gauges.
-- One widget, "Surge", in Small, Medium and Large. Cards are dark in both appearances.
+- The menu bar shows a single compact template icon (`bolt.fill` or `exclamationmark.triangle.fill` when attention is needed) with no text readout; the full spoken summary stays on `accessibilityLabel`.
+- Surge is read-only. No Nudge Agent button, no action on any agent. Subscription quota windows are supported per vendor (Claude, Codex, Antigravity), and unconfigured API wallets are hidden from Plans & balances.
+- One widget, "Surge", in Small, Medium and Large. The popover, floating panel, and widgets support both macOS Light and Dark appearances via adaptive `SurgeCore` tokens.
 - Typeface is Inter Tight until Beausite Classic is licensed. Colours and fonts come from `SurgeCore` tokens.
 - Development is local and unsigned until the MVP. The App Group, Developer ID and notarization wait until then. For local runs the snapshot goes to `~/Library/Application Support/Surge/snapshot.json` behind one location type, and the user must confirm that approach before it is built.
 - Use `make run`, `make test` and `make lint`. Run `make project` after changing `project.yml`.
