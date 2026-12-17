@@ -15,6 +15,8 @@ public struct BalancePresentation: Sendable, Equatable {
     public let reasonText: String?
     /// The burn and reset line a subscription window shows instead of a balance.
     public let quotaText: String?
+    /// Daily, weekly, and monthly usage breakdown when reported by the provider.
+    public let usageBreakdownText: String?
     /// How much of the window has been used. Nil for a wallet.
     public let quotaFraction: Double?
     public let accessibilityLabel: String
@@ -30,13 +32,15 @@ public struct BalancePresentation: Sendable, Equatable {
             level = quota.level
             isUnavailable = false
             usageText = nil
+            usageBreakdownText = nil
             reasonText = nil
             accessibilityLabel = quota.accessibilityLabel
             return
         }
-        providerName = balance.providerKind.name
+        providerName = balance.displayName ?? balance.providerKind.name
         isUnavailable = !balance.isAvailable
         usageText = balance.usageUSD.map { "used \(SurgeFormatting.cost($0))" }
+        usageBreakdownText = Self.usageBreakdown(for: balance)
         quotaText = nil
         quotaFraction = nil
 
@@ -83,33 +87,58 @@ public struct BalancePresentation: Sendable, Equatable {
         return QuotaText(amountText: amount, detail: percent, level: level, accessibilityLabel: spoken)
     }
 
+    private static func usageBreakdown(for balance: AccountBalance) -> String? {
+        let parts: [String] = [
+            balance.usageDailyUSD.map { "\(SurgeFormatting.cost($0)) today" },
+            balance.usageWeeklyUSD.map { "\(SurgeFormatting.cost($0)) wk" },
+            balance.usageMonthlyUSD.map { "\(SurgeFormatting.cost($0)) mo" },
+        ].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private static func usageBreakdownAccessibility(for balance: AccountBalance) -> String? {
+        let parts: [String] = [
+            balance.usageDailyUSD.map { "\(SurgeFormatting.cost($0)) today" },
+            balance.usageWeeklyUSD.map { "\(SurgeFormatting.cost($0)) this week" },
+            balance.usageMonthlyUSD.map { "\(SurgeFormatting.cost($0)) this month" },
+        ].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+    }
+
     private static func unavailableAccessibility(for balance: AccountBalance) -> String {
-        let name = balance.providerKind.name
+        let name = balance.displayName ?? balance.providerKind.name
+        let breakdown = usageBreakdownAccessibility(for: balance)
         if balance.kind == .keyLimit, let reason = balance.unavailableReason {
             return "\(name), balance unavailable. \(reason.text)."
         }
         if balance.kind == .keyLimit, balance.unavailableReason == nil {
-            return keyLimitAccessibility(name, usage: balance.usageUSD)
+            return keyLimitAccessibility(name, usage: balance.usageUSD, breakdown: breakdown)
         }
         guard let reason = balance.unavailableReason else { return "\(name), balance unavailable" }
         return "\(name), balance unavailable. \(reason.text)."
     }
 
     private static func amountAccessibility(for balance: AccountBalance, level: BalanceLevel) -> String {
-        let name = balance.providerKind.name
+        let name = balance.displayName ?? balance.providerKind.name
         let amount = SurgeFormatting.cost(balance.amountUSD ?? 0)
         let word = balance.kind == .keyLimit ? "key cap" : "balance"
         let usage = balance.usageUSD.map { ", used \(SurgeFormatting.cost($0))" } ?? ""
+        let breakdown = usageBreakdownAccessibility(for: balance).map { ", \($0)" } ?? ""
         switch level {
-        case .normal: return "\(name), \(word) \(amount)\(usage)"
-        case .low: return "\(name), \(word) \(amount), low\(usage)"
-        case .empty: return "\(name), \(word) \(amount), empty\(usage)"
+        case .normal: return "\(name), \(word) \(amount)\(usage)\(breakdown)"
+        case .low: return "\(name), \(word) \(amount), low\(usage)\(breakdown)"
+        case .empty: return "\(name), \(word) \(amount), empty\(usage)\(breakdown)"
         }
     }
 
-    private static func keyLimitAccessibility(_ providerName: String, usage: Double?) -> String {
-        guard let usage else { return "\(providerName), no key limit set" }
-        return "\(providerName), no key limit set, used \(SurgeFormatting.cost(usage))"
+    private static func keyLimitAccessibility(
+        _ providerName: String,
+        usage: Double?,
+        breakdown: String?
+    ) -> String {
+        let usagePart = usage.map { ", used \(SurgeFormatting.cost($0))" } ?? ""
+        let breakdownPart = breakdown.map { ", \($0)" } ?? ""
+        return "\(providerName), no key limit set\(usagePart)\(breakdownPart)"
     }
 
     /// The word that appears beside a low or empty account, and only then.
@@ -204,6 +233,13 @@ public struct BalancesCard: View {
                             : SurgeInk.primary(for: colorScheme)
                     )
                     .monospacedDigit()
+            }
+            if let usageBreakdownText = presentation.usageBreakdownText {
+                Text(usageBreakdownText)
+                    .font(SurgeUIFont.balanceCaption)
+                    .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: contrastLevel))
+                    .monospacedDigit()
+                    .padding(.leading, SurgeUIStyle.providerDotSize + SurgeSpacing.space1)
             }
             if let fraction = presentation.quotaFraction {
                 quotaBar(fraction: fraction, presentation: presentation)
