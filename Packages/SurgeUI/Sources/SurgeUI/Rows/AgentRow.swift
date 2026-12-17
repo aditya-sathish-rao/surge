@@ -87,10 +87,22 @@ public struct AgentRow: View {
             }
     }
 
+    private var resolvedHarnessKind: HarnessIdentity.Kind? {
+        guard let harnessText = presentation.harnessText else { return nil }
+        return HarnessIdentity.Kind.allCases.first { $0.name == harnessText }
+    }
+
     private var secondLine: some View {
         HStack(spacing: SurgeSpacing.space2) {
             HStack(spacing: SurgeSpacing.space1) {
-                ProviderDot(provider: presentation.provider)
+                BrandIcon(
+                    brand: BrandKind.resolve(
+                        modelName: presentation.modelName,
+                        provider: presentation.provider,
+                        harness: resolvedHarnessKind
+                    ),
+                    size: BrandIcon.defaultSize
+                )
                 Text(presentation.provider.name)
                     .font(SurgeUIFont.rowMeta)
                     .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
@@ -98,12 +110,17 @@ public struct AgentRow: View {
             }
             .frame(width: SurgeUIStyle.providerColumnWidth, alignment: .leading)
             Fuse(presentation.fuse)
-            Text(presentation.fuse.contextLabel)
-                .font(SurgeUIFont.rowMeta)
-                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
-                .monospacedDigit()
-                .lineLimit(1)
-                .frame(width: SurgeUIStyle.contextLabelWidth, alignment: .leading)
+            HStack(spacing: SurgeSpacing.space1) {
+                if let ratio = presentation.fuse.fillRatio, let level = presentation.fuse.level {
+                    ContextGaugeIcon(ratio: ratio, level: level, size: BrandIcon.defaultSize)
+                }
+                Text(presentation.fuse.contextLabel)
+                    .font(SurgeUIFont.rowMeta)
+                    .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
+                    .monospacedDigit()
+                    .lineLimit(1)
+            }
+            .frame(width: SurgeUIStyle.contextLabelWidth, alignment: .leading)
         }
     }
 
