@@ -54,9 +54,7 @@ final class AppModel {
         let tailer = TranscriptTailer(clock: clock)
         let proxy = ProxyServer(clock: clock)
         // A subscription has no balance endpoint to poll. Its row comes from its window instead.
-        let walletAccounts = WalletAccount.standard.filter {
-            !settings.quotaAccountIDs.contains($0.provider.rawValue)
-        }
+        let walletAccounts = Self.configuredWalletAccounts(for: settings)
         let wallets = WalletPoller(
             configuration: WalletConfiguration(accounts: walletAccounts),
             keys: keys
@@ -318,6 +316,14 @@ final class AppModel {
 }
 
 extension AppModel {
+    private static func configuredWalletAccounts(for settings: SurgeSettings) -> [WalletAccount] {
+        let standardAccounts = WalletAccount.standard.filter {
+            !settings.quotaAccountIDs.contains($0.provider.rawValue)
+        }
+        let namedAccounts = settings.namedAPIKeys.compactMap(WalletAccount.from)
+        return standardAccounts + namedAccounts
+    }
+
     private static func visibleBalances(from balances: [AccountBalance]) -> [AccountBalance] {
         balances.filter { balance in
             if balance.quotaWindow != nil {

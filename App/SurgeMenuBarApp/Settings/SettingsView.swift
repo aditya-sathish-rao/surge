@@ -79,6 +79,8 @@ struct SettingsView: View {
                         + "the widget snapshot."
                 )
             }
+
+            APIKeysSettingsSection(model: model)
         }
         .formStyle(.grouped)
         .frame(width: 560, height: 760)

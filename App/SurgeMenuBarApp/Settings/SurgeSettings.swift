@@ -26,6 +26,7 @@ final class SurgeSettings {
         static let mutedAgents = "mutedAgentIDs"
         static let quotaWindows = "billingQuotaWindows"
         static let bindings = "billingBindings"
+        static let apiCredentials = "namedAPIKeys"
     }
 
     private let defaults: UserDefaults
@@ -69,11 +70,20 @@ final class SurgeSettings {
             onBillingChanged?()
         }
     }
+    /// Named API keys stored in the macOS Keychain, referenced here only by metadata and fingerprint.
+    var namedAPIKeys: [NamedAPIKey] {
+        didSet {
+            persist(namedAPIKeys.isEmpty ? nil : namedAPIKeys, forKey: Key.apiCredentials)
+            onAPIKeysChanged?()
+        }
+    }
 
     /// Set by the app model so recording a shortcut re-registers it immediately.
     var onShortcutChanged: (() -> Void)?
     /// Set by the app model so a billing change re-resolves the sessions already on screen.
     var onBillingChanged: (() -> Void)?
+    /// Set by callers that observe changes to named API key metadata.
+    var onAPIKeysChanged: (() -> Void)?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -86,6 +96,7 @@ final class SurgeSettings {
         mutedAgentIDs = Set(defaults.stringArray(forKey: Key.mutedAgents) ?? [])
         quotaWindows = Self.decode([String: QuotaWindow].self, from: defaults, key: Key.quotaWindows) ?? [:]
         bindings = Self.decode([BillingBinding].self, from: defaults, key: Key.bindings) ?? []
+        namedAPIKeys = Self.decode([NamedAPIKey].self, from: defaults, key: Key.apiCredentials) ?? []
         hasLoaded = true
     }
 
@@ -127,6 +138,15 @@ final class SurgeSettings {
 
     func removeBinding(id: String) {
         bindings.removeAll { $0.id == id }
+    }
+
+    func addNamedAPIKey(_ key: NamedAPIKey) {
+        namedAPIKeys.removeAll { $0.id == key.id }
+        namedAPIKeys.append(key)
+    }
+
+    func removeNamedAPIKey(id: String) {
+        namedAPIKeys.removeAll { $0.id == id }
     }
 
     /// The accounts, bindings and windows the state store resolves against.
