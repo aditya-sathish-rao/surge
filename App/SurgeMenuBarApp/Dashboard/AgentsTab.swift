@@ -224,7 +224,12 @@ private struct AgentRowItem: View {
             AgentRow(
                 presentation,
                 onJumpToWindow: {
-                    WindowFocuser.focus(harness: agent.harness?.kind, projectPath: workspace.projectPath)
+                    Task {
+                        _ = await WindowFocuser.focus(
+                            harness: agent.harness?.kind,
+                            projectPath: workspace.projectPath
+                        )
+                    }
                 }
             )
             .contentShape(Rectangle())
@@ -282,7 +287,12 @@ private struct AgentRowItem: View {
     @ViewBuilder
     private var menuItems: some View {
         Button("Jump to Window") {
-            WindowFocuser.focus(harness: agent.harness?.kind, projectPath: workspace.projectPath)
+            Task {
+                _ = await WindowFocuser.focus(
+                    harness: agent.harness?.kind,
+                    projectPath: workspace.projectPath
+                )
+            }
         }
         Button("Copy Session ID") {
             let pasteboard = NSPasteboard.general

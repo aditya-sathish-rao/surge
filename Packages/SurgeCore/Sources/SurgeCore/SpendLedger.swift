@@ -137,50 +137,22 @@ public struct DailySpendLedger: Equatable {
                 let currentCost = max(agent.estimatedCostUSD, 0)
                 let wasActive = activeAgents.contains(agent.id)
                 let returnedAfterAbsence = seenAgents.contains(agent.id) && !wasActive
-                let supersedesPartialBaseline =
-                    previous?.isPartialBaseline == true
-                    && agent.countsFromStart
-                    && !wasActive
-                    && !returnedAfterAbsence
-                let resetsCounters =
-                    !supersedesPartialBaseline
-                    && (agent.countsFromStart == false || returnedAfterAbsence)
-                let increase: Double
-                if let previous {
-                    if supersedesPartialBaseline {
-                        increase = 0
-                    } else if resetsCounters, !wasActive || currentCost < previous.costUSD {
-                        increase = currentCost
-                    } else if resetsCounters {
-                        increase = currentCost - previous.costUSD
-                    } else {
-                        increase = max(currentCost - previous.costUSD, 0)
-                    }
-                } else {
-                    increase = currentCost
-                }
+                let plan = LedgerBaselinePlan(
+                    previousIsPartialBaseline: previous?.isPartialBaseline,
+                    countsFromStart: agent.countsFromStart,
+                    wasActive: wasActive,
+                    returnedAfterAbsence: returnedAfterAbsence,
+                    decreased: previous.map { currentCost < $0.costUSD } ?? false
+                )
+                let increase = plan.increase(previous: previous?.costUSD, current: currentCost)
                 if increase > 0 {
                     book(increase, for: agent, on: day)
                 }
-                if supersedesPartialBaseline {
-                    agentCosts[agent.id] = AgentCost(
-                        costUSD: currentCost,
-                        lastSeenAt: now,
-                        isPartialBaseline: false
-                    )
-                } else if let previous, !resetsCounters {
-                    agentCosts[agent.id] = AgentCost(
-                        costUSD: max(previous.costUSD, currentCost),
-                        lastSeenAt: now,
-                        isPartialBaseline: previous.isPartialBaseline
-                    )
-                } else {
-                    agentCosts[agent.id] = AgentCost(
-                        costUSD: currentCost,
-                        lastSeenAt: now,
-                        isPartialBaseline: agent.countsFromStart == false || returnedAfterAbsence
-                    )
-                }
+                agentCosts[agent.id] = AgentCost(
+                    costUSD: plan.baseline(previous: previous?.costUSD, current: currentCost),
+                    lastSeenAt: now,
+                    isPartialBaseline: plan.baselineIsPartial
+                )
             }
         }
         activeAgents = present

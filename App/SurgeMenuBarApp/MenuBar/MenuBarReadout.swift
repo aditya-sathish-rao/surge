@@ -3,8 +3,8 @@ import SurgeCore
 
 /// The menu bar item's glyph and the sentence VoiceOver speaks for it.
 ///
-/// The bar shows one template glyph. The PRD's short text form, for example "1 Orch, 2 Workers,
-/// $1.42", is carried in the accessibility label so the counts and spend are still spoken.
+/// The bar shows one template glyph. Its accessibility label speaks the running agents, how many
+/// need the user, and today's spend.
 struct MenuBarReadout: Equatable {
     let orchestrators: Int
     let workers: Int

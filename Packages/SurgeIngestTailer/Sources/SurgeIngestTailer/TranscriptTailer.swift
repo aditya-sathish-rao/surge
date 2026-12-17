@@ -328,7 +328,10 @@ extension TranscriptTailer {
         state: inout FileState,
         occurredAt: Date
     ) {
-        state.cost.add(turn.cost)
+        state.cost.add(
+            turn.cost,
+            tokenCount: turn.inputTokens + turn.outputTokens + turn.cacheHitTokens
+        )
         state.cost.recordHarnessTotal(turn.harnessCumulativeCostUSD)
         sink.publish(
             .turnAppended(

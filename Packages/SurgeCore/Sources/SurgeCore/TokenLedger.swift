@@ -111,45 +111,20 @@ public struct DailyTokenLedger: Codable, Sendable, Equatable {
                 let previous = agentTokens[agent.id]
                 let wasActive = activeAgents.contains(agent.id)
                 let returnedAfterAbsence = seenAgents.contains(agent.id) && !wasActive
-                let supersedesPartialBaseline =
-                    previous?.isPartialBaseline == true
-                    && agent.countsFromStart
-                    && !wasActive
-                    && !returnedAfterAbsence
-                let resetsCounters =
-                    !supersedesPartialBaseline
-                    && (agent.countsFromStart == false || returnedAfterAbsence)
-                let inputIncrease: Int
-                let outputIncrease: Int
-                let cacheHitIncrease: Int
-                if let previous {
-                    if supersedesPartialBaseline {
-                        inputIncrease = 0
-                        outputIncrease = 0
-                        cacheHitIncrease = 0
-                    } else if resetsCounters,
-                        !wasActive
-                            || current.input < previous.input
-                            || current.output < previous.output
-                            || current.cacheHit < previous.cacheHit
-                    {
-                        inputIncrease = current.input
-                        outputIncrease = current.output
-                        cacheHitIncrease = current.cacheHit
-                    } else if resetsCounters {
-                        inputIncrease = current.input - previous.input
-                        outputIncrease = current.output - previous.output
-                        cacheHitIncrease = current.cacheHit - previous.cacheHit
-                    } else {
-                        inputIncrease = max(current.input - previous.input, 0)
-                        outputIncrease = max(current.output - previous.output, 0)
-                        cacheHitIncrease = max(current.cacheHit - previous.cacheHit, 0)
-                    }
-                } else {
-                    inputIncrease = current.input
-                    outputIncrease = current.output
-                    cacheHitIncrease = current.cacheHit
-                }
+                let decreased =
+                    previous.map {
+                        current.input < $0.input || current.output < $0.output || current.cacheHit < $0.cacheHit
+                    } ?? false
+                let plan = LedgerBaselinePlan(
+                    previousIsPartialBaseline: previous?.isPartialBaseline,
+                    countsFromStart: agent.countsFromStart,
+                    wasActive: wasActive,
+                    returnedAfterAbsence: returnedAfterAbsence,
+                    decreased: decreased
+                )
+                let inputIncrease = plan.increase(previous: previous?.input, current: current.input)
+                let outputIncrease = plan.increase(previous: previous?.output, current: current.output)
+                let cacheHitIncrease = plan.increase(previous: previous?.cacheHit, current: current.cacheHit)
 
                 if inputIncrease > 0 || outputIncrease > 0 || cacheHitIncrease > 0 {
                     var record = days[day] ?? DayTokens()
@@ -159,31 +134,13 @@ public struct DailyTokenLedger: Codable, Sendable, Equatable {
                     days[day] = record
                 }
 
-                if supersedesPartialBaseline {
-                    agentTokens[agent.id] = AgentTokens(
-                        input: current.input,
-                        output: current.output,
-                        cacheHit: current.cacheHit,
-                        lastSeenAt: now,
-                        isPartialBaseline: false
-                    )
-                } else if let previous, !resetsCounters {
-                    agentTokens[agent.id] = AgentTokens(
-                        input: max(previous.input, current.input),
-                        output: max(previous.output, current.output),
-                        cacheHit: max(previous.cacheHit, current.cacheHit),
-                        lastSeenAt: now,
-                        isPartialBaseline: previous.isPartialBaseline
-                    )
-                } else {
-                    agentTokens[agent.id] = AgentTokens(
-                        input: current.input,
-                        output: current.output,
-                        cacheHit: current.cacheHit,
-                        lastSeenAt: now,
-                        isPartialBaseline: agent.countsFromStart == false || returnedAfterAbsence
-                    )
-                }
+                agentTokens[agent.id] = AgentTokens(
+                    input: plan.baseline(previous: previous?.input, current: current.input),
+                    output: plan.baseline(previous: previous?.output, current: current.output),
+                    cacheHit: plan.baseline(previous: previous?.cacheHit, current: current.cacheHit),
+                    lastSeenAt: now,
+                    isPartialBaseline: plan.baselineIsPartial
+                )
             }
         }
         activeAgents = present

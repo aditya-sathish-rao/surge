@@ -48,8 +48,7 @@ public struct AgentRow: View {
 
     private var showsJumpButton: Bool {
         guard onJumpToWindow != nil else { return false }
-        if case .stalled = presentation.status { return true }
-        return false
+        return presentation.status.needsYou
     }
 
     private var horizontalInset: CGFloat {
@@ -66,7 +65,13 @@ public struct AgentRow: View {
             Button(action: onJumpToWindow) {
                 Image(systemName: "arrow.up.forward.app")
                     .font(SurgeUIFont.rowMeta)
-                    .foregroundStyle(SurgeColors.caution(for: colorScheme))
+                    .foregroundStyle(
+                        SurgeUIStatusStyle.color(
+                            for: presentation.status,
+                            scheme: colorScheme,
+                            contrast: contrastLevel
+                        )
+                    )
                     .frame(width: SurgeUIStyle.jumpButtonHitSize, height: SurgeUIStyle.jumpButtonHitSize)
                     .contentShape(Rectangle())
             }
