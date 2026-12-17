@@ -8,6 +8,7 @@ public struct ThroughputChart: View {
     private let samples: [ThroughputSample]
     private let summary: ThroughputSummary
     private let isWidget: Bool
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
     @Environment(\.surgeAppearance) private var appearance
 
@@ -24,11 +25,11 @@ public struct ThroughputChart: View {
             SurgeSectionLabel("Throughput · 30 min", isWidget: isWidget)
             Text(summary.headline)
                 .font(isWidget ? SurgeUIFont.chartHeadlineCompact : SurgeUIFont.chartHeadline)
-                .foregroundStyle(SurgeInk.primary())
+                .foregroundStyle(SurgeInk.primary(for: colorScheme))
                 .monospacedDigit()
             Text(summary.caption)
                 .font(SurgeUIFont.chartCaption)
-                .foregroundStyle(SurgeInk.secondary(contrastLevel))
+                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
             chart
         }
     }
@@ -42,7 +43,10 @@ public struct ThroughputChart: View {
                 )
                 .foregroundStyle(
                     LinearGradient(
-                        colors: [SurgeInk.primary().opacity(0.20), SurgeInk.primary().opacity(0)],
+                        colors: [
+                            SurgeInk.primary(for: colorScheme).opacity(0.20),
+                            SurgeInk.primary(for: colorScheme).opacity(0),
+                        ],
                         startPoint: .top,
                         endPoint: .bottom
                     )
@@ -52,7 +56,7 @@ public struct ThroughputChart: View {
                     x: .value("Time", sample.date),
                     y: .value("Tokens per second", sample.tokensPerSecond)
                 )
-                .foregroundStyle(SurgeInk.primary())
+                .foregroundStyle(SurgeInk.primary(for: colorScheme))
                 .lineStyle(StrokeStyle(lineWidth: 1.5))
                 .interpolationMethod(.catmullRom)
             }
@@ -61,25 +65,29 @@ public struct ThroughputChart: View {
                     x: .value("Time", last.date),
                     y: .value("Tokens per second", last.tokensPerSecond)
                 )
-                .foregroundStyle(SurgeInk.primary())
+                .foregroundStyle(SurgeInk.primary(for: colorScheme))
                 .symbolSize(SurgeUIStyle.chartPointSize)
             }
         }
         .chartYScale(domain: 0...max(1, (samples.map(\.tokensPerSecond).max() ?? 0) * 1.15))
         .chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) {
-                AxisGridLine().foregroundStyle(SurgeInk.primary().opacity(SurgeUIStyle.chartGridOpacity))
+                AxisGridLine().foregroundStyle(
+                    SurgeInk.primary(for: colorScheme).opacity(SurgeUIStyle.chartGridOpacity)
+                )
                 AxisValueLabel()
                     .font(isWidget ? SurgeUIFont.chartAxisWidget : SurgeUIFont.chartAxis)
-                    .foregroundStyle(SurgeInk.tertiary(contrastLevel))
+                    .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: contrastLevel))
             }
         }
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 3)) {
-                AxisTick().foregroundStyle(SurgeInk.primary().opacity(SurgeUIStyle.chartTickOpacity))
+                AxisTick().foregroundStyle(
+                    SurgeInk.primary(for: colorScheme).opacity(SurgeUIStyle.chartTickOpacity)
+                )
                 AxisValueLabel(format: .dateTime.hour().minute())
                     .font(isWidget ? SurgeUIFont.chartAxisWidget : SurgeUIFont.chartAxis)
-                    .foregroundStyle(SurgeInk.tertiary(contrastLevel))
+                    .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: contrastLevel))
             }
         }
         .frame(height: SurgeUIStyle.throughputChartHeight)

@@ -19,6 +19,7 @@ public enum FuseSize: Sendable, Equatable {
 public struct Fuse: View {
     private let presentation: FusePresentation
     private let size: FuseSize
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.surgeAppearance) private var appearance
@@ -39,6 +40,7 @@ public struct Fuse: View {
             FuseGaugeStyle(
                 presentation: presentation,
                 height: size.height,
+                colorScheme: colorScheme,
                 increasedContrast: contrastLevel == .increased,
                 reduceMotion: reduceMotion
             )
@@ -52,6 +54,7 @@ public struct Fuse: View {
 struct FuseGaugeStyle: GaugeStyle {
     let presentation: FusePresentation
     let height: CGFloat
+    let colorScheme: ColorScheme
     let increasedContrast: Bool
     let reduceMotion: Bool
 
@@ -60,7 +63,7 @@ struct FuseGaugeStyle: GaugeStyle {
             let width = max(proxy.size.width, 0)
             let ratio = min(max(presentation.fillRatio ?? 0, 0), 1)
             ZStack(alignment: .leading) {
-                Capsule().fill(SurgeUIStyle.fuseTrack)
+                Capsule().fill(SurgeUIStyle.fuseTrack(for: colorScheme))
                 fill(width: width, ratio: ratio)
                     .animation(
                         reduceMotion ? nil : .easeOut(duration: SurgeUIStyle.fuseAnimationDuration),
@@ -75,7 +78,9 @@ struct FuseGaugeStyle: GaugeStyle {
         .overlay {
             if increasedContrast {
                 Capsule().strokeBorder(
-                    SurgeColors.hairlineIncreasedContrast, lineWidth: SurgeUIStyle.contrastOutlineWidth)
+                    SurgeColors.hairline(for: colorScheme, contrast: .increased),
+                    lineWidth: SurgeUIStyle.contrastOutlineWidth
+                )
             }
         }
     }
@@ -98,19 +103,19 @@ struct FuseGaugeStyle: GaugeStyle {
         }
     }
 
-    /// Status owns orange and coral, and a healthy agent is drawn in white.
+    /// Status owns orange and coral, and a healthy agent uses primary ink.
     private var fillColor: Color {
         switch presentation.level {
         case .high: SurgeColors.caution
         case .nearLimit: SurgeColors.alert
-        case .normal, nil: SurgeInk.primary()
+        case .normal, nil: SurgeInk.primary(for: colorScheme)
         }
     }
 
     private func notches(width: CGFloat, height: CGFloat) -> some View {
         ForEach(SurgeUIStyle.notchPositions, id: \.self) { position in
             Rectangle()
-                .fill(SurgeUIStyle.notch)
+                .fill(SurgeUIStyle.notch(for: colorScheme))
                 .frame(width: SurgeUIStyle.notchWidth, height: height)
                 .offset(x: width * position)
         }

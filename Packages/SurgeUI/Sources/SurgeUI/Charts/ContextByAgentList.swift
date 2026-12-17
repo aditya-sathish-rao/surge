@@ -26,6 +26,7 @@ public struct AgentContextEntry: Identifiable, Sendable, Equatable {
 /// Context utilization by agent, at the same fixed 0 to 100 axis the rows use.
 public struct ContextByAgentList: View {
     private let entries: [AgentContextEntry]
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
     @Environment(\.surgeAppearance) private var appearance
 
@@ -52,14 +53,14 @@ public struct ContextByAgentList: View {
         HStack(spacing: SurgeSpacing.space2) {
             Text(entry.modelName)
                 .font(SurgeUIFont.rowName)
-                .foregroundStyle(SurgeInk.primary())
+                .foregroundStyle(SurgeInk.primary(for: colorScheme))
                 .padding(.leading, entry.isSubAgent ? SurgeUIStyle.subAgentIndent : 0)
                 .lineLimit(1)
                 .frame(width: SurgeUIStyle.usageNameWidth, alignment: .leading)
             Fuse(entry.fuse)
             Text(entry.fuse.contextLabel)
                 .font(SurgeUIFont.rowMeta)
-                .foregroundStyle(SurgeInk.secondary(contrastLevel))
+                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
                 .monospacedDigit()
                 .lineLimit(1)
                 .frame(width: SurgeUIStyle.contextLabelWidth, alignment: .trailing)

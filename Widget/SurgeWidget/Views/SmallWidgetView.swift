@@ -8,6 +8,7 @@ struct SmallWidgetView: View {
     let snapshot: SurgeSnapshot
     let filter: WidgetWorkspaceFilter
     let now: Date
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
     @Environment(\.surgeAppearance) private var appearance
 
@@ -59,13 +60,13 @@ struct SmallWidgetView: View {
             Text("\(working)")
                 .font(WidgetStyle.readout)
                 .tracking(WidgetStyle.readoutTracking)
-                .foregroundStyle(SurgeInk.primary())
+                .foregroundStyle(SurgeInk.primary(for: colorScheme))
                 .monospacedDigit()
                 .contentTransition(.numericText())
                 .accessibilityLabel(working == 1 ? "1 agent working" : "\(working) agents working")
             Text(WidgetHeader.calmSubtitle(working: working, workspaceCount: workspaceCount))
                 .font(WidgetStyle.meta)
-                .foregroundStyle(SurgeInk.secondary(contrastLevel))
+                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
                 .lineLimit(1)
             HStack(alignment: .bottom, spacing: SurgeSpacing.space2) {
                 ForEach(fuseAgents) { agent in
@@ -81,25 +82,27 @@ struct SmallWidgetView: View {
         VStack(alignment: .leading, spacing: SurgeSpacing.space1) {
             Image(systemName: agent.agent.status.symbol)
                 .font(SurgeTypography.sans(18))
-                .foregroundStyle(WidgetStyle.statusColor(for: agent.agent.status, contrast: contrastLevel))
+                .foregroundStyle(
+                    WidgetStyle.statusColor(for: agent.agent.status, scheme: colorScheme, contrast: contrastLevel)
+                )
             Text(AgentRowPresentation.displayName(forModel: agent.agent.modelName))
                 .font(SurgeTypography.sans(13, weight: .medium))
-                .foregroundStyle(SurgeInk.primary())
+                .foregroundStyle(SurgeInk.primary(for: colorScheme))
                 .lineLimit(1)
             WidgetStatusText(
                 status: agent.agent.status,
-                color: WidgetStyle.statusColor(for: agent.agent.status, contrast: contrastLevel),
+                color: WidgetStyle.statusColor(for: agent.agent.status, scheme: colorScheme, contrast: contrastLevel),
                 label: SurgeFormatting.statusLabel(agent.agent.status, now: now)
             )
             .font(WidgetStyle.meta)
             Text(role(agent))
                 .font(WidgetStyle.meta)
-                .foregroundStyle(SurgeInk.secondary(contrastLevel))
+                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
                 .lineLimit(1)
             if others > 0 {
                 Text(WidgetHeader.othersNeeding(others))
                     .font(WidgetStyle.meta)
-                    .foregroundStyle(SurgeInk.tertiary(contrastLevel))
+                    .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: contrastLevel))
                     .lineLimit(1)
             }
         }

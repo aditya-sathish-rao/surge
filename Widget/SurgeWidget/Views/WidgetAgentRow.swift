@@ -49,6 +49,7 @@ struct WidgetStatusText: View {
 struct WidgetAgentRow: View {
     private let presentation: AgentRowPresentation
     private let fuseWidth: CGFloat
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
     @Environment(\.surgeAppearance) private var appearance
 
@@ -71,17 +72,19 @@ struct WidgetAgentRow: View {
             if presentation.kind.isSubAgent {
                 Image(systemName: "arrow.turn.down.right")
                     .font(.system(size: 10, weight: .regular))
-                    .foregroundStyle(SurgeInk.tertiary(contrastLevel))
+                    .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: contrastLevel))
                     .frame(width: 10, alignment: .center)
                     .accessibilityHidden(true)
             }
             Image(systemName: presentation.stateSymbol)
                 .font(SurgeTypography.sans(11))
-                .foregroundStyle(WidgetStyle.statusColor(for: presentation.status, contrast: contrastLevel))
+                .foregroundStyle(
+                    WidgetStyle.statusColor(for: presentation.status, scheme: colorScheme, contrast: contrastLevel)
+                )
                 .frame(width: 12, alignment: .center)
             Text(presentation.modelName)
                 .font(WidgetStyle.rowName)
-                .foregroundStyle(SurgeInk.primary())
+                .foregroundStyle(SurgeInk.primary(for: colorScheme))
                 .lineLimit(1)
                 .layoutPriority(1)
             Spacer(minLength: WidgetStyle.rowSpacing)
@@ -89,7 +92,7 @@ struct WidgetAgentRow: View {
                 .frame(width: fuseWidth)
             WidgetStatusText(
                 status: presentation.status,
-                color: WidgetStyle.statusColor(for: presentation.status, contrast: contrastLevel)
+                color: WidgetStyle.statusColor(for: presentation.status, scheme: colorScheme, contrast: contrastLevel)
             )
             .font(WidgetStyle.rowValue)
             .frame(width: WidgetStyle.valueWidth, alignment: .trailing)
@@ -109,6 +112,7 @@ extension AgentRowKind {
 /// A one-line "└ 2 more agents" style overflow note under a trimmed tree.
 struct WidgetOverflowRow: View {
     let text: String
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
     @Environment(\.surgeAppearance) private var appearance
 
@@ -117,7 +121,7 @@ struct WidgetOverflowRow: View {
     var body: some View {
         Text(text)
             .font(WidgetStyle.meta)
-            .foregroundStyle(SurgeInk.tertiary(contrastLevel))
+            .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: contrastLevel))
             .lineLimit(1)
     }
 }

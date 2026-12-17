@@ -8,6 +8,7 @@ struct LargeWidgetView: View {
     let snapshot: SurgeSnapshot
     let filter: WidgetWorkspaceFilter
     let now: Date
+    @Environment(\.colorScheme) private var colorScheme
 
     private var workspace: WorkspaceSession? {
         if let id = filter.workspaceID {
@@ -50,6 +51,6 @@ struct LargeWidgetView: View {
     private var spendChart: some View {
         DailySpendChart(days: snapshot.dailySpend, range: .sevenDays, isWidget: true)
             .padding(SurgeSpacing.space2)
-            .background(SurgeColors.tile, in: RoundedRectangle(cornerRadius: SurgeRadius.tile))
+            .background(SurgeColors.tile(for: colorScheme), in: RoundedRectangle(cornerRadius: SurgeRadius.tile))
     }
 }

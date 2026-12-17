@@ -106,7 +106,7 @@ public enum SurgeContrastStandard {
 /// The colour pairs Surge ships against. Every pair is checked in the test suite.
 public enum SurgeContrastPairs {
     public static var all: [SurgeContrastPair] {
-        textPairs + graphicPairs
+        textPairs + lightTextPairs + graphicPairs
     }
 
     static var textPairs: [SurgeContrastPair] {
@@ -120,6 +120,17 @@ public enum SurgeContrastPairs {
             ("alert status text", SurgeColors.alert),
         ]
         return onBothSurfaces(inks, kind: .text)
+    }
+
+    static var lightTextPairs: [SurgeContrastPair] {
+        let inks: [(String, Color)] = [
+            ("light primary text", SurgeInk.primary(for: .light)),
+            ("light secondary text", SurgeInk.secondary(for: .light, contrast: .standard)),
+            ("light secondary text, increased contrast", SurgeInk.secondary(for: .light, contrast: .increased)),
+            ("light tertiary text", SurgeInk.tertiary(for: .light, contrast: .standard)),
+            ("light tertiary text, increased contrast", SurgeInk.tertiary(for: .light, contrast: .increased)),
+        ]
+        return onBothSurfaces(inks, scheme: .light, kind: .text)
     }
 
     static var graphicPairs: [SurgeContrastPair] {
@@ -143,20 +154,23 @@ public enum SurgeContrastPairs {
 
     private static func onBothSurfaces(
         _ colors: [(String, Color)],
+        scheme: ColorScheme = .dark,
         kind: SurgeContrastPair.Kind
     ) -> [SurgeContrastPair] {
-        colors.flatMap { name, color in
+        let card = SurgeColors.card(for: scheme)
+        let tile = SurgeColors.tile(for: scheme)
+        return colors.flatMap { name, color in
             [
                 SurgeContrastPair(
                     name: "\(name) on card",
                     foreground: color,
-                    background: SurgeColors.card,
+                    background: card,
                     kind: kind
                 ),
                 SurgeContrastPair(
                     name: "\(name) on tile",
                     foreground: color,
-                    background: SurgeColors.tile,
+                    background: tile,
                     kind: kind
                 ),
             ]
