@@ -50,14 +50,15 @@ struct CodexReader: TranscriptFileReader {
     private var harnessVersion: String?
     private var previousTotalUsage: CodexTokenUsage?
     private var lastContextTokens: Int = 0
-    private var awaitsResumeBaseline = false
 
     init(pricing: PricingTable) {
         self.pricing = pricing
     }
 
-    mutating func prepareForResume() {
-        awaitsResumeBaseline = true
+    mutating func prepareForResume(from url: URL, offset: UInt64) {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return }
+        defer { try? handle.close() }
+        previousTotalUsage = Self.lastTotalUsage(before: offset, in: handle)
     }
 
     mutating func ingest(line: Data, at date: Date) -> SourceEntry {
@@ -103,22 +104,11 @@ struct CodexReader: TranscriptFileReader {
         if let lastUsage = info.lastTokenUsage {
             turnUsage = lastUsage
         } else if let totalUsage = info.totalTokenUsage {
-            if awaitsResumeBaseline, previousTotalUsage == nil {
-                awaitsResumeBaseline = false
-                previousTotalUsage = totalUsage
-                return SourceEntry(
-                    projectPath: projectPath,
-                    provider: CodexAdapter.provider,
-                    harnessVersion: harnessVersion,
-                    modelContextWindow: info.modelContextWindow
-                )
-            }
             turnUsage = totalUsage.delta(from: previousTotalUsage)
         } else {
             return SourceEntry()
         }
 
-        awaitsResumeBaseline = false
         if let totalUsage = info.totalTokenUsage {
             previousTotalUsage = totalUsage
         }
@@ -152,6 +142,54 @@ struct CodexReader: TranscriptFileReader {
             harnessVersion: harnessVersion,
             modelContextWindow: info.modelContextWindow
         )
+    }
+
+    private static func lastTotalUsage(before offset: UInt64, in handle: FileHandle) -> CodexTokenUsage? {
+        guard offset > 0 else { return nil }
+        let chunkSize: UInt64 = 65_536
+        var end = offset
+        var suffix = Data()
+        while end > 0 {
+            let start = end > chunkSize ? end - chunkSize : 0
+            do {
+                try handle.seek(toOffset: start)
+                guard let data = try handle.read(upToCount: Int(end - start)), !data.isEmpty else {
+                    return nil
+                }
+                var buffer = data
+                buffer.append(suffix)
+                var partialFirstLine = false
+                if start > 0 {
+                    try handle.seek(toOffset: start - 1)
+                    if let prior = try handle.read(upToCount: 1), prior.first != 0x0A {
+                        partialFirstLine = true
+                    }
+                }
+                var lines = buffer.split(separator: 0x0A, omittingEmptySubsequences: false)
+                if partialFirstLine, !lines.isEmpty {
+                    suffix = Data(lines.removeFirst())
+                } else {
+                    suffix = Data()
+                }
+                for line in lines.reversed() where !line.isEmpty {
+                    if let usage = totalUsage(from: Data(line)) {
+                        return usage
+                    }
+                }
+            } catch {
+                return nil
+            }
+            end = start
+        }
+        return nil
+    }
+
+    private static func totalUsage(from line: Data) -> CodexTokenUsage? {
+        guard let record = try? JSONDecoder().decode(CodexRecord.self, from: line),
+            record.type == "event_msg",
+            record.payload?.type == "token_count"
+        else { return nil }
+        return record.payload?.info?.totalTokenUsage
     }
 
     private func taskComplete(from record: CodexRecord) -> SourceEntry {

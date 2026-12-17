@@ -120,11 +120,11 @@ struct SourceEntry {
 /// tailer never has to re-read earlier bytes. A source with no such state leaves the method alone.
 protocol TranscriptFileReader {
     mutating func ingest(line: Data, at date: Date) -> SourceEntry
-    mutating func prepareForResume()
+    mutating func prepareForResume(from url: URL, offset: UInt64)
 }
 
 extension TranscriptFileReader {
-    mutating func prepareForResume() {}
+    mutating func prepareForResume(from url: URL, offset: UInt64) {}
 }
 
 /// One harness the tailer reads. Adding a harness means adding a conforming type and a kind.

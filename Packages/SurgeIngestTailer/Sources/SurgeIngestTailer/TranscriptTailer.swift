@@ -159,7 +159,7 @@ public actor TranscriptTailer: SessionTailing {
         // Sessions resumed from EOF or a checkpoint skip line 1, where pi and Codex record `cwd`.
         // Seed metadata from the first line without emitting any turn.
         if offset > 0 {
-            reader.prepareForResume()
+            reader.prepareForResume(from: file.url, offset: offset)
             if let headerLine = Self.firstLine(of: file.url) {
                 let entry = reader.ingest(line: headerLine, at: now)
                 projectPath = entry.projectPath

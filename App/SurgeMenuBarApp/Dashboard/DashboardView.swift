@@ -118,7 +118,7 @@ struct DashboardView: View {
                     .font(SurgeTypography.meta)
                     .monospacedDigit()
             }
-            .foregroundStyle(SurgeColors.caution)
+            .foregroundStyle(SurgeColors.caution(for: colorScheme))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(attentionLabel(model.storeModel.attentionCount))
         } else {

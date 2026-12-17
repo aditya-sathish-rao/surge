@@ -35,7 +35,7 @@ struct SmallWidgetView: View {
             WidgetHeaderRow(
                 title: "Surge",
                 needsYou: needsYou,
-                attentionColor: WidgetStyle.attentionColor(workspaces: workspaces),
+                attentionColor: WidgetStyle.attentionColor(workspaces: workspaces, scheme: colorScheme),
                 calmTrailing: workspaces.isEmpty ? nil : WidgetHeader.agentCount(agentCount)
             )
             Spacer(minLength: SurgeSpacing.space1)

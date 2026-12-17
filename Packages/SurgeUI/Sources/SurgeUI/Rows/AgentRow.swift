@@ -43,7 +43,7 @@ public struct AgentRow: View {
     }
 
     private var tint: Color? {
-        SurgeUIStatusStyle.tint(for: presentation.status)
+        SurgeUIStatusStyle.tint(for: presentation.status, scheme: colorScheme)
     }
 
     private var showsJumpButton: Bool {
@@ -66,7 +66,7 @@ public struct AgentRow: View {
             Button(action: onJumpToWindow) {
                 Image(systemName: "arrow.up.forward.app")
                     .font(SurgeUIFont.rowMeta)
-                    .foregroundStyle(SurgeColors.caution)
+                    .foregroundStyle(SurgeColors.caution(for: colorScheme))
                     .frame(width: SurgeUIStyle.jumpButtonHitSize, height: SurgeUIStyle.jumpButtonHitSize)
                     .contentShape(Rectangle())
             }

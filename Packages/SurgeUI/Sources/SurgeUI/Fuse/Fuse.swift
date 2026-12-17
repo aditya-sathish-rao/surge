@@ -72,7 +72,7 @@ struct FuseGaugeStyle: GaugeStyle {
                         .transition(.asymmetric(insertion: fillReveal, removal: .opacity))
                 }
                 if presentation.isTripped {
-                    HatchPattern(color: SurgeColors.alert)
+                    HatchPattern(color: SurgeColors.alert(for: colorScheme))
                         .frame(width: width * ratio, height: height)
                         .clipShape(Capsule())
                         .transition(.asymmetric(insertion: .opacity, removal: hatchClear))
@@ -129,8 +129,8 @@ struct FuseGaugeStyle: GaugeStyle {
     /// Status owns orange and coral, and a healthy agent uses primary ink.
     private var fillColor: Color {
         switch presentation.level {
-        case .high: SurgeColors.caution
-        case .nearLimit: SurgeColors.alert
+        case .high: SurgeColors.caution(for: colorScheme)
+        case .nearLimit: SurgeColors.alert(for: colorScheme)
         case .normal, nil: SurgeInk.primary(for: colorScheme)
         }
     }

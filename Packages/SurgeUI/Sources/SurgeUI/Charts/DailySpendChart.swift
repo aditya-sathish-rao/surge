@@ -88,7 +88,7 @@ public struct DailySpendChart: View {
         }
         .chartForegroundStyleScale(
             domain: Provider.allCases.map(\.name),
-            range: Provider.allCases.map(\.color)
+            range: Provider.allCases.map { $0.color(for: colorScheme) }
         )
         .chartLegend(.hidden)
         .chartYScale(domain: 0...max(1, (visibleDays.map(\.totalUSD).max() ?? 0) * 1.15))

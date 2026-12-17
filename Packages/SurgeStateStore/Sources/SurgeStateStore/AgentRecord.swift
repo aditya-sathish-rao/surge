@@ -90,8 +90,11 @@ struct AgentRecord: Equatable {
         maxContextWindow: Int?
     ) {
         if occurredAt >= lastTokenAt {
+            let modelChanged = modelName.map { $0 != self.modelName } ?? false
             if let contextTokens { currentContextTokens = contextTokens }
-            if let maxContextWindow, maxContextWindow > 0 { self.maxContextWindow = maxContextWindow }
+            if let maxContextWindow, maxContextWindow > 0 || modelChanged {
+                self.maxContextWindow = max(maxContextWindow, 0)
+            }
             if let modelName { self.modelName = modelName }
             if let provider { self.provider = provider }
             lastTokenAt = occurredAt

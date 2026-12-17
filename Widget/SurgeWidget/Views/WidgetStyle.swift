@@ -37,9 +37,9 @@ enum WidgetStyle {
     static func statusColor(for status: AgentStatus, scheme: ColorScheme, contrast: ColorSchemeContrast) -> Color {
         switch status {
         case .waitingForYou:
-            SurgeColors.caution
+            SurgeColors.caution(for: scheme)
         case .stalled:
-            SurgeColors.alert
+            SurgeColors.alert(for: scheme)
         case .working:
             SurgeInk.primary(for: scheme)
         case .compacting, .done, .noSignal:
@@ -50,11 +50,11 @@ enum WidgetStyle {
     }
 
     /// Coral when something has stalled, orange when agents are only waiting.
-    static func attentionColor(workspaces: [WorkspaceSession]) -> Color {
+    static func attentionColor(workspaces: [WorkspaceSession], scheme: ColorScheme) -> Color {
         let hasStalled = workspaces.contains { workspace in
             workspace.orchestrator.status.isStalled || workspace.workers.contains { $0.status.isStalled }
         }
-        return hasStalled ? SurgeColors.alert : SurgeColors.caution
+        return hasStalled ? SurgeColors.alert(for: scheme) : SurgeColors.caution(for: scheme)
     }
 
     /// The placeholder is the only surface that has no text to carry contrast, so it steps its

@@ -202,7 +202,7 @@ private let codexSessionID = "0196a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
     await tailer.shutdown()
 }
 
-@Test func codexResumeTreatsTheFirstTotalOnlyTokenCountAsItsBaseline() async throws {
+@Test func codexResumeDiffsFirstTotalOnlyTokenCountAgainstPreOffsetBaseline() async throws {
     let fixture = try TailerFixture()
     defer { fixture.remove() }
     let url = fixture.codexSessionURL(session: codexSessionID)
@@ -235,6 +235,12 @@ private let codexSessionID = "0196a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
     let second = makeCodexTailer(fixture, checkpoints: checkpoints)
     let secondRecorder = EventRecorder(second.events())
     await second.refresh()
+    let resumed = await secondRecorder.wait(forCount: 2)
+    let resumedTurns = turns(in: resumed)
+    #expect(resumedTurns.count == 1)
+    #expect(resumedTurns.first?.inputTokens == 500)
+    #expect(resumedTurns.first?.cacheHitTokens == 100)
+    #expect(resumedTurns.first?.outputTokens == 50)
 
     try fixture.append(
         try CodexFixtures.tokenCount(
@@ -244,11 +250,11 @@ private let codexSessionID = "0196a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
         to: url
     )
     await second.refresh()
-    let later = await secondRecorder.wait(forCount: 2)
+    let later = await secondRecorder.wait(forCount: 3)
     let laterTurns = turns(in: later)
-    #expect(laterTurns.count == 1)
-    #expect(laterTurns.first?.inputTokens == 200)
-    #expect(laterTurns.first?.outputTokens == 50)
+    #expect(laterTurns.count == 2)
+    #expect(laterTurns.last?.inputTokens == 200)
+    #expect(laterTurns.last?.outputTokens == 50)
     await second.shutdown()
 }
 

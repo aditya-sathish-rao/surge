@@ -95,7 +95,7 @@ public struct SpendByProviderBar: View {
             HStack(spacing: SurgeUIStyle.chartBarGap) {
                 ForEach(shares) { share in
                     RoundedRectangle(cornerRadius: SurgeUIStyle.proportionalBarRadius)
-                        .fill(share.provider.color)
+                        .fill(share.provider.color(for: colorScheme))
                         .frame(width: max(available * CGFloat(share.fraction), 2))
                 }
             }

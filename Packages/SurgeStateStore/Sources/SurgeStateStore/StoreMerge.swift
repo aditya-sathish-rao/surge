@@ -41,10 +41,12 @@ extension SurgeStateStore {
             agent.parentSessionID = parent
             agent.isTopLevel = false
         }
-        let contextWindow =
-            descriptor.maxContextWindow > 0
-            ? descriptor.maxContextWindow
-            : priceBook.contextWindow(forModel: descriptor.modelName)
+        let contextWindow = contextWindowForTurn(
+            reported: descriptor.maxContextWindow > 0 ? descriptor.maxContextWindow : nil,
+            currentModel: existing?.agent.modelName ?? descriptor.modelName,
+            currentWindow: existing?.agent.maxContextWindow ?? 0,
+            newModel: descriptor.modelName
+        )
         agent.recordActivity(
             at: descriptor.occurredAt,
             modelName: descriptor.modelName,
@@ -260,8 +262,11 @@ extension SurgeStateStore {
         newModel: String
     ) -> Int? {
         if let reported, reported > 0 { return reported }
-        guard newModel != currentModel || currentWindow == 0 else { return nil }
-        return priceBook.contextWindow(forModel: newModel)
+        if newModel != currentModel {
+            return priceBook.contextWindow(forModel: newModel) ?? 0
+        }
+        guard currentWindow == 0 else { return nil }
+        return priceBook.contextWindow(forModel: newModel) ?? 0
     }
 
     func agentLocation(forID id: String) -> AgentLocation? {

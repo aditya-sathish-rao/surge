@@ -99,9 +99,9 @@ enum SurgeUIStatusStyle {
     static func color(for status: AgentStatus, scheme: ColorScheme, contrast: ColorSchemeContrast) -> Color {
         switch status {
         case .waitingForYou:
-            SurgeColors.caution
+            SurgeColors.caution(for: scheme)
         case .stalled:
-            SurgeColors.alert
+            SurgeColors.alert(for: scheme)
         case .compacting, .done, .noSignal:
             SurgeInk.secondary(for: scheme, contrast: contrast)
         case .idle:
@@ -111,12 +111,12 @@ enum SurgeUIStatusStyle {
         }
     }
 
-    static func tint(for status: AgentStatus) -> Color? {
+    static func tint(for status: AgentStatus, scheme: ColorScheme) -> Color? {
         switch status {
         case .waitingForYou:
-            SurgeColors.caution.opacity(SurgeUIStyle.rowTintOpacity)
+            SurgeColors.caution(for: scheme).opacity(SurgeUIStyle.rowTintOpacity)
         case .stalled:
-            SurgeColors.alert.opacity(SurgeUIStyle.rowTintOpacity)
+            SurgeColors.alert(for: scheme).opacity(SurgeUIStyle.rowTintOpacity)
         default:
             nil
         }

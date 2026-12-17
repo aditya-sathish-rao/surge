@@ -27,7 +27,8 @@ struct LargeWidgetView: View {
             WidgetHeaderRow(
                 title: WidgetHeader.title(workspaceName: workspace?.name),
                 needsYou: workspace.map(WidgetSelection.needsYouCount) ?? 0,
-                attentionColor: WidgetStyle.attentionColor(workspaces: workspace.map { [$0] } ?? []),
+                attentionColor: WidgetStyle.attentionColor(
+                    workspaces: workspace.map { [$0] } ?? [], scheme: colorScheme),
                 calmTrailing: workspace == nil ? nil : WidgetHeader.attention(needing: 0)
             )
             if let workspace {

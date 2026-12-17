@@ -129,7 +129,7 @@ struct AgentsTab: View {
                             .monospacedDigit()
                     }
                     .font(SurgeTypography.label)
-                    .foregroundStyle(SurgeColors.caution)
+                    .foregroundStyle(SurgeColors.caution(for: colorScheme))
                 }
                 Spacer(minLength: SurgeSpacing.space2)
                 Text(SurgeFormatting.spend(workspace.spendFigure))
@@ -331,11 +331,11 @@ private struct EmptyAgentsCard: View {
     @Environment(\.openSettings) private var openSettings
 
     private var detectedColor: Color {
-        colorScheme == .dark ? SurgeColors.green : SurgeColors.emerald
+        colorScheme == .dark ? SurgeColors.green(for: colorScheme) : SurgeColors.emerald(for: colorScheme)
     }
 
     private var detectedTextColor: Color {
-        colorScheme == .dark ? SurgeColors.green : SurgeInk.primary(for: colorScheme)
+        colorScheme == .dark ? SurgeColors.green(for: colorScheme) : SurgeInk.primary(for: colorScheme)
     }
 
     var body: some View {

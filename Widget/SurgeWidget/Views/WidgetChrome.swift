@@ -102,7 +102,7 @@ struct WidgetBalancesRow: View {
                 Text(qualifier)
                     .font(WidgetStyle.meta)
                     .foregroundStyle(
-                        presentation.qualifierColor
+                        presentation.qualifierColor(for: colorScheme)
                             ?? SurgeInk.secondary(for: colorScheme, contrast: contrastLevel)
                     )
             }
