@@ -190,6 +190,69 @@ private func makeTailer(
     await tailer.shutdown()
 }
 
+@Test func truncatingAResumedEOFTranscriptMarksFullReplay() async throws {
+    let fixture = try TailerFixture()
+    defer { fixture.remove() }
+    let url = fixture.sessionURL(session: "session-1")
+    let oldTurn = try TranscriptFixtures.turn(TurnFixture(input: 10, output: 2))
+    try fixture.append(oldTurn + "\n", to: url)
+    let oldDate = fixture.clock.now()
+        .addingTimeInterval(-TailerDefaults.sessionEndedIdleSeconds - 60)
+    try FileManager.default.setAttributes([.modificationDate: oldDate], ofItemAtPath: url.path)
+
+    let tailer = makeTailer(fixture)
+    let recorder = EventRecorder(tailer.events())
+    await tailer.refresh()
+
+    try fixture.truncate(
+        to: try TranscriptFixtures.turn(TurnFixture(input: 5, output: 1)) + "\n",
+        at: url
+    )
+    await tailer.refresh()
+
+    let events = await recorder.wait(forCount: 2)
+    let descriptor = try #require(appeared(in: events).first)
+    #expect(descriptor.countsFromStart == true)
+    #expect(turns(in: events).map(\.inputTokens) == [5])
+    await tailer.shutdown()
+}
+
+@Test func replacingAnAlreadyAppearedPartialTranscriptRepublishesFullReplay() async throws {
+    let fixture = try TailerFixture()
+    defer { fixture.remove() }
+    let url = fixture.sessionURL(session: "session-1")
+    try fixture.append(try TranscriptFixtures.turn(TurnFixture(input: 10, output: 2)) + "\n", to: url)
+    let oldDate = fixture.clock.now()
+        .addingTimeInterval(-TailerDefaults.sessionEndedIdleSeconds - 60)
+    try FileManager.default.setAttributes([.modificationDate: oldDate], ofItemAtPath: url.path)
+
+    let tailer = makeTailer(fixture)
+    let recorder = EventRecorder(tailer.events())
+    await tailer.refresh()
+
+    try fixture.append(
+        try TranscriptFixtures.turn(
+            TurnFixture(input: 5, output: 1, timestamp: "2026-11-18T10:00:05.000Z")
+        ) + "\n",
+        to: url
+    )
+    await tailer.refresh()
+    let partial = await recorder.wait(forCount: 2)
+    #expect(appeared(in: partial).first?.countsFromStart == false)
+
+    try fixture.replaceFile(
+        at: url,
+        with: try TranscriptFixtures.turn(TurnFixture(input: 20, output: 4)) + "\n"
+    )
+    await tailer.refresh()
+    let replayed = await recorder.wait(forCount: 4)
+    let descriptors = appeared(in: replayed)
+    #expect(descriptors.count == 2)
+    #expect(descriptors.last?.countsFromStart == true)
+    #expect(turns(in: replayed).last?.inputTokens == 20)
+    await tailer.shutdown()
+}
+
 @Test func truncatedFileResetsTheOffsetAndReadsTheNewContent() async throws {
     let fixture = try TailerFixture()
     defer { fixture.remove() }

@@ -12,6 +12,7 @@ extension SurgeStateStore {
 
     func merge(session descriptor: SessionDescriptor) {
         let existing = agentLocation(forID: descriptor.id)
+        let previous = existing?.agent
         var agent =
             existing?.agent
             ?? AgentRecord(
@@ -55,6 +56,13 @@ extension SurgeStateStore {
             maxContextWindow: contextWindow
         )
         fillContextWindowIfNeeded(&agent)
+        if let previous,
+            agent.provider != previous.provider
+                || agent.modelName != previous.modelName
+                || agent.harness?.kind != previous.harness?.kind
+        {
+            agent.attribution = nil
+        }
         if let existing, existing.projectPath != descriptor.projectPath {
             removeAgent(id: descriptor.id)
         }
@@ -133,6 +141,7 @@ extension SurgeStateStore {
 
     func merge(worker descriptor: WorkerDescriptor) {
         let existing = agentLocation(forID: descriptor.id)
+        let previous = existing?.agent
         var agent =
             existing?.agent
             ?? AgentRecord(
@@ -176,6 +185,13 @@ extension SurgeStateStore {
             maxContextWindow: workerWindow
         )
         fillContextWindowIfNeeded(&agent)
+        if let previous,
+            agent.provider != previous.provider
+                || agent.modelName != previous.modelName
+                || agent.harness?.kind != previous.harness?.kind
+        {
+            agent.attribution = nil
+        }
         if let existing, existing.projectPath != descriptor.projectPath {
             removeAgent(id: descriptor.id)
         }

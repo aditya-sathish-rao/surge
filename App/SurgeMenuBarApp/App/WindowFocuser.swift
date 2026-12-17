@@ -152,7 +152,7 @@ enum WindowFocuser {
 
     private static func activate(_ app: NSRunningApplication) async -> Bool {
         guard !app.isTerminated else { return false }
-        if await waitUntilActive(app) {
+        if isActive(app) {
             return true
         }
         NSApplication.shared.yieldActivation(to: app)
@@ -182,9 +182,13 @@ enum WindowFocuser {
         }
     }
 
+    private static func isActive(_ app: NSRunningApplication) -> Bool {
+        app.isActive && NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier
+    }
+
     private static func waitUntilActive(_ app: NSRunningApplication) async -> Bool {
         for attempt in 0..<20 {
-            if app.isActive, NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier {
+            if isActive(app) {
                 return true
             }
             if attempt < 19 {

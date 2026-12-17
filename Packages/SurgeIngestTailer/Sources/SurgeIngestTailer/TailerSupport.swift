@@ -97,4 +97,5 @@ struct FileState {
     var seenEventIDs: Set<String>
     /// True when the tailer started at the beginning of the transcript rather than at a resume offset.
     var countsFromStart: Bool
+    var appearanceDirty: Bool
 }

@@ -188,7 +188,8 @@ public actor TranscriptTailer: SessionTailing {
             lastActivity: min(file.modificationDate, now),
             cost: SessionCostAccumulator(),
             seenEventIDs: [],
-            countsFromStart: offset == 0
+            countsFromStart: offset == 0,
+            appearanceDirty: false
         )
     }
 
@@ -259,12 +260,14 @@ public actor TranscriptTailer: SessionTailing {
         let occurredAt = turn.occurredAt ?? now
         state.lastModelName = turn.model
         // A session that went quiet and then wrote again is a new appearance for the state store.
-        if !state.appeared || state.ended {
-            if state.ended {
+        let replayedFromStart = state.appearanceDirty
+        if !state.appeared || state.ended || replayedFromStart {
+            if state.ended, !replayedFromStart {
                 state.countsFromStart = false
             }
             state.appeared = true
             state.ended = false
+            state.appearanceDirty = false
             publishAppearance(of: state, modelName: turn.model, at: occurredAt)
         }
         publishTurn(
@@ -361,18 +364,14 @@ extension TranscriptTailer {
         var state = files[file.path] ?? makeState(for: file, from: adapter, now: now)
         if let previous = state.fileNumber, let current = file.fileNumber, previous != current {
             // The file was replaced, so the saved offset points into a different file.
-            state.offset = 0
-            state.pending = Data()
-            state.reader = adapter.makeReader()
+            rewind(&state, with: adapter)
         }
         if let current = file.fileNumber {
             state.fileNumber = current
         }
         if file.size < state.offset {
             // The file was truncated; read it again from the start.
-            state.offset = 0
-            state.pending = Data()
-            state.reader = adapter.makeReader()
+            rewind(&state, with: adapter)
         }
         if file.size > state.offset, let data = read(from: file.url, offset: state.offset) {
             state.offset += UInt64(data.count)
@@ -381,6 +380,18 @@ extension TranscriptTailer {
             drain(&state, now: now)
         }
         files[file.path] = state
+    }
+
+    private func rewind(_ state: inout FileState, with adapter: any TranscriptSourceAdapter) {
+        state.offset = 0
+        state.pending = Data()
+        state.reader = adapter.makeReader()
+        if state.countsFromStart == false {
+            state.countsFromStart = true
+            if state.appeared {
+                state.appearanceDirty = true
+            }
+        }
     }
 
     /// Offsets to hand to a new tailer so it resumes from the same bytes.

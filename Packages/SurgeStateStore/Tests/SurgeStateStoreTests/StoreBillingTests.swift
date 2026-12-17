@@ -390,6 +390,51 @@ struct StoreBillingTests {
         #expect(node.billingAccount == nil)
     }
 
+    @Test func reappearingSessionAndWorkerReResolveAttributionOnModelSwitch() async throws {
+        let clock = TestClock(StoreFixture.referenceDate)
+        let pipelines = StoreFixture.pipelines(clock: clock)
+
+        await pipelines.store.apply(
+            .sessionAppeared(
+                StoreFixture.session("session-a", model: "deepseek-chat", provider: "deepseek", at: 0)
+            )
+        )
+        var session = try #require(agent("session-a", in: await pipelines.store.tree))
+        #expect(session.billingAccount?.id == "deepseek")
+
+        await pipelines.store.apply(
+            .sessionAppeared(
+                StoreFixture.session("session-a", model: "claude-sonnet", provider: "anthropic", at: 700)
+            )
+        )
+        session = try #require(agent("session-a", in: await pipelines.store.tree))
+        #expect(session.billingAccount?.id == "anthropic")
+        #expect(session.provider == "anthropic")
+
+        await pipelines.store.apply(
+            .workerAppeared(
+                StoreFixture.worker("worker-1", model: "deepseek-chat", provider: "deepseek", parent: nil)
+            )
+        )
+        var worker = try #require(agent("worker-1", in: await pipelines.store.tree))
+        #expect(worker.billingAccount?.id == "deepseek")
+
+        await pipelines.store.apply(
+            .workerAppeared(
+                StoreFixture.worker(
+                    "worker-1",
+                    model: "claude-sonnet",
+                    provider: "anthropic",
+                    parent: nil,
+                    at: 1
+                )
+            )
+        )
+        worker = try #require(agent("worker-1", in: await pipelines.store.tree))
+        #expect(worker.billingAccount?.id == "anthropic")
+        #expect(worker.provider == "anthropic")
+    }
+
     @Test func aProxyUsageModelSwitchReattributesBeforeBookingThatUsage() async throws {
         let clock = TestClock(StoreFixture.referenceDate)
         let pipelines = StoreFixture.pipelines(clock: clock)
