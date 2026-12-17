@@ -2,7 +2,7 @@ PACKAGES := SurgeCore SurgeIngestTailer SurgeIngestProxy SurgeWallets SurgeUI Su
 FORMAT_PATHS := App Widget Packages/*/Sources Packages/*/Tests Packages/*/Package.swift
 APP := build/Build/Products/Debug/Surge.app
 
-.PHONY: project build run stop test lint format
+.PHONY: project build run stop test lint format release
 
 project:
 	xcodegen generate
@@ -28,3 +28,6 @@ lint:
 
 format:
 	swift-format format --in-place --recursive $(FORMAT_PATHS)
+
+release:
+	./scripts/release.sh
