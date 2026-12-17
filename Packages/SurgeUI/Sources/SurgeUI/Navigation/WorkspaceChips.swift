@@ -88,9 +88,14 @@ public struct WorkspaceChips: View {
                 Button {
                     selection = chip.filter
                 } label: {
-                    Label(chip.titleWithCount, systemImage: chip.filter == selection ? "checkmark" : "")
+                    if chip.filter == selection {
+                        Label(chip.titleWithCount, systemImage: "checkmark")
+                    } else {
+                        Text(chip.titleWithCount)
+                    }
                 }
                 .accessibilityLabel(chip.accessibilityLabel)
+                .accessibilityAddTraits(chip.filter == selection ? [.isSelected] : [])
             }
         } label: {
             HStack(spacing: SurgeSpacing.space1) {
