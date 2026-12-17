@@ -354,16 +354,17 @@ private let codexSessionID = "0196a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
     let replacement = try [
         CodexFixtures.sessionMeta(),
         CodexFixtures.turnContext(model: "gpt-5-codex"),
+        // Smaller cumulative total without last_token_usage proves reader state was reset.
         CodexFixtures.tokenCount(
-            last: CodexFixtures.usage(input: 77, output: 8),
-            total: CodexFixtures.usage(input: 77, output: 8)
+            total: CodexFixtures.usage(input: 15, output: 3)
         ),
     ].joined(separator: "\n")
     try fixture.truncate(to: replacement + "\n", at: url)
     await tailer.refresh()
 
     let events = await recorder.wait(forCount: 4)
-    #expect(turns(in: events).map(\.inputTokens) == [10, 20, 77])
+    #expect(turns(in: events).map(\.inputTokens) == [10, 20, 15])
+    #expect(turns(in: events).last?.outputTokens == 3)
     await tailer.shutdown()
 }
 

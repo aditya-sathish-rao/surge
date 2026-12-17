@@ -303,6 +303,7 @@ extension TranscriptTailer {
             // The file was replaced, so the saved offset points into a different file.
             state.offset = 0
             state.pending = Data()
+            state.reader = adapter.makeReader()
         }
         if let current = file.fileNumber {
             state.fileNumber = current
@@ -311,6 +312,7 @@ extension TranscriptTailer {
             // The file was truncated; read it again from the start.
             state.offset = 0
             state.pending = Data()
+            state.reader = adapter.makeReader()
         }
         if file.size > state.offset, let data = read(from: file.url, offset: state.offset) {
             state.offset += UInt64(data.count)
