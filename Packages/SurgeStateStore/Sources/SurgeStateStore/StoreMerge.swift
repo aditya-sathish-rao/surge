@@ -72,6 +72,25 @@ extension SurgeStateStore {
         resolveAttributionIfNeeded(forAgentID: turn.sessionID)
         guard let location = agentLocation(forID: turn.sessionID) else { return }
         var agent = location.agent
+        let previousProvider = agent.provider
+        let previousModelName = agent.modelName
+        agent.recordActivity(
+            at: turn.occurredAt,
+            modelName: turn.modelName,
+            provider: turn.provider,
+            contextTokens: turn.currentContextTokens,
+            maxContextWindow: priceBook.contextWindow(forModel: turn.modelName)
+        )
+        let providerChanged = turn.provider != nil && agent.provider != previousProvider
+        let modelChanged = agent.modelName != previousModelName
+        if providerChanged || modelChanged {
+            agent.attribution = nil
+            replace(agent, at: location.projectPath)
+            resolveAttributionIfNeeded(forAgentID: turn.sessionID)
+            if let refreshed = agentLocation(forID: turn.sessionID) {
+                agent = refreshed.agent
+            }
+        }
         agent.inputTokens += turn.inputTokens
         agent.outputTokens += turn.outputTokens
         agent.cacheHitTokens += turn.cacheHitTokens
@@ -84,13 +103,6 @@ extension SurgeStateStore {
             providerReportedUSD: turn.turnProviderReportedUSD,
             harnessReportedUSD: turn.turnHarnessReportedUSD,
             harnessReportedCumulativeUSD: turn.harnessReportedCostUSD
-        )
-        agent.recordActivity(
-            at: turn.occurredAt,
-            modelName: turn.modelName,
-            provider: nil,
-            contextTokens: turn.currentContextTokens,
-            maxContextWindow: priceBook.contextWindow(forModel: turn.modelName)
         )
         replace(agent, at: location.projectPath)
     }

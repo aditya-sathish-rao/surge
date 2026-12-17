@@ -178,7 +178,8 @@ enum StoreFixture {
         eventID: String? = nil,
         harnessReportedCostUSD: Double? = nil,
         turnProviderReportedUSD: Double? = nil,
-        turnHarnessReportedUSD: Double? = nil
+        turnHarnessReportedUSD: Double? = nil,
+        provider: String? = nil
     ) -> TurnAppended {
         TurnAppended(
             sessionID: sessionID,
@@ -191,7 +192,8 @@ enum StoreFixture {
             eventID: eventID,
             harnessReportedCostUSD: harnessReportedCostUSD,
             turnProviderReportedUSD: turnProviderReportedUSD,
-            turnHarnessReportedUSD: turnHarnessReportedUSD
+            turnHarnessReportedUSD: turnHarnessReportedUSD,
+            provider: provider
         )
     }
 

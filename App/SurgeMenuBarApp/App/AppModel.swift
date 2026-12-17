@@ -320,7 +320,15 @@ final class AppModel {
 extension AppModel {
     private static func visibleBalances(from balances: [AccountBalance]) -> [AccountBalance] {
         balances.filter { balance in
-            balance.quotaWindow != nil || balance.unavailableReason?.category != .notConfigured
+            if balance.quotaWindow != nil {
+                return true
+            }
+            guard balance.unavailableReason?.category != .notConfigured else {
+                return false
+            }
+            return balance.amountUSD != nil
+                || balance.usageUSD != nil
+                || balance.unavailableReason != nil
         }
     }
 }

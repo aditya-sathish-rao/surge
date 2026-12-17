@@ -229,24 +229,11 @@ public actor TranscriptTailer: SessionTailing {
             state.ended = false
             publishAppearance(of: state, modelName: turn.model, at: occurredAt)
         }
-        state.cost.add(turn.cost)
-        state.cost.recordHarnessTotal(turn.harnessCumulativeCostUSD)
-        sink.publish(
-            .turnAppended(
-                TurnAppended(
-                    sessionID: state.sessionID,
-                    modelName: turn.model,
-                    inputTokens: turn.inputTokens,
-                    outputTokens: turn.outputTokens,
-                    cacheHitTokens: turn.cacheHitTokens,
-                    currentContextTokens: turn.currentContextTokens,
-                    occurredAt: occurredAt,
-                    eventID: turn.eventID,
-                    harnessReportedCostUSD: turn.harnessCumulativeCostUSD,
-                    turnProviderReportedUSD: turn.cost.providerReportedUSD,
-                    turnHarnessReportedUSD: turn.cost.harnessReportedUSD
-                )
-            )
+        publishTurn(
+            turn,
+            provider: entry.provider ?? (state.provider.isEmpty ? nil : state.provider),
+            state: &state,
+            occurredAt: occurredAt
         )
     }
 
@@ -297,6 +284,34 @@ public actor TranscriptTailer: SessionTailing {
 }
 
 extension TranscriptTailer {
+    private func publishTurn(
+        _ turn: SourceTurn,
+        provider: String?,
+        state: inout FileState,
+        occurredAt: Date
+    ) {
+        state.cost.add(turn.cost)
+        state.cost.recordHarnessTotal(turn.harnessCumulativeCostUSD)
+        sink.publish(
+            .turnAppended(
+                TurnAppended(
+                    sessionID: state.sessionID,
+                    modelName: turn.model,
+                    inputTokens: turn.inputTokens,
+                    outputTokens: turn.outputTokens,
+                    cacheHitTokens: turn.cacheHitTokens,
+                    currentContextTokens: turn.currentContextTokens,
+                    occurredAt: occurredAt,
+                    eventID: turn.eventID,
+                    harnessReportedCostUSD: turn.harnessCumulativeCostUSD,
+                    turnProviderReportedUSD: turn.cost.providerReportedUSD,
+                    turnHarnessReportedUSD: turn.cost.harnessReportedUSD,
+                    provider: provider
+                )
+            )
+        )
+    }
+
     /// Reads the bytes that arrived since the last look, holding an unterminated line for the next
     /// write instead of parsing half of it.
     func read(_ file: SourceFile, from adapter: any TranscriptSourceAdapter, now: Date) {
