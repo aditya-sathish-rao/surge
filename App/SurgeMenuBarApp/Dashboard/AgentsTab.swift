@@ -208,20 +208,23 @@ private struct AgentRowItem: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            AgentRow(presentation)
-                .contentShape(Rectangle())
-                .onTapGesture { toggleExpanded() }
-                .focusable()
-                .focusEffectDisabled()
-                .onKeyPress(.return) {
-                    toggleExpanded()
-                    return .handled
-                }
-                .onKeyPress(.space) {
-                    toggleExpanded()
-                    return .handled
-                }
-                .contextMenu { menuItems }
+            HStack(spacing: SurgeSpacing.space1) {
+                AgentRow(presentation)
+                    .contentShape(Rectangle())
+                    .onTapGesture { toggleExpanded() }
+                    .focusable()
+                    .focusEffectDisabled()
+                    .onKeyPress(.return) {
+                        toggleExpanded()
+                        return .handled
+                    }
+                    .onKeyPress(.space) {
+                        toggleExpanded()
+                        return .handled
+                    }
+                jumpToWindowButton
+            }
+            .contextMenu { menuItems }
             if isExpanded {
                 detail
             }
@@ -261,8 +264,30 @@ private struct AgentRowItem: View {
         }
     }
 
+    private var jumpToWindowButton: some View {
+        Button {
+            WindowFocuser.focus(harness: agent.harness?.kind, projectPath: workspace.projectPath)
+        } label: {
+            Image(systemName: "arrow.up.forward.app")
+                .font(SurgeTypography.meta)
+                .foregroundStyle(
+                    agent.status.needsYou
+                        ? SurgeColors.caution
+                        : SurgeInk.tertiary(for: colorScheme, contrast: systemContrast)
+                )
+                .frame(width: 20, height: 20)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Jump to window")
+        .accessibilityLabel("Jump to \(presentation.modelName) window")
+    }
+
     @ViewBuilder
     private var menuItems: some View {
+        Button("Jump to Window") {
+            WindowFocuser.focus(harness: agent.harness?.kind, projectPath: workspace.projectPath)
+        }
         Button("Copy Session ID") {
             let pasteboard = NSPasteboard.general
             pasteboard.clearContents()
