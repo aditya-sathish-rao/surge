@@ -77,13 +77,11 @@ public struct WalletPoller: WalletPolling {
         }
 
         let key: String
-        do {
-            guard let stored = try keys.apiKey(for: account.provider) else {
-                return report(.init(.notConfigured), provider: provider, polledAt: polledAt, succeeded: true)
-            }
-            key = stored
-        } catch {
-            return report(.init(.keyUnavailable), provider: provider, polledAt: polledAt, succeeded: true)
+        switch resolveKey(for: account) {
+        case .resolved(let resolved):
+            key = resolved
+        case .unavailable(let reason):
+            return report(reason, account: account, polledAt: polledAt, succeeded: true)
         }
 
         var request = URLRequest(url: url)
@@ -96,7 +94,7 @@ public struct WalletPoller: WalletPolling {
         do {
             response = try await transport.get(request)
         } catch {
-            return report(.init(.unreachable), provider: provider, polledAt: polledAt, succeeded: false)
+            return report(.init(.unreachable), account: account, polledAt: polledAt, succeeded: false)
         }
 
         guard response.isSuccess else {
@@ -104,37 +102,67 @@ public struct WalletPoller: WalletPolling {
                 Self.category(forStatus: response.statusCode),
                 statusCode: response.statusCode
             )
-            return report(reason, provider: provider, polledAt: polledAt, succeeded: false)
+            return report(reason, account: account, polledAt: polledAt, succeeded: false)
         }
 
-        let balance: WalletBalance
         do {
-            balance = try parser.balance(from: response.body)
+            let balance = try parser.balance(from: response.body)
+            return Outcome(
+                update: Self.update(account: account, balance: balance, polledAt: polledAt),
+                succeeded: true
+            )
         } catch {
             let reason = BalanceUnavailableReason(.unexpectedResponse, statusCode: response.statusCode)
-            return report(reason, provider: provider, polledAt: polledAt, succeeded: false)
+            return report(reason, account: account, polledAt: polledAt, succeeded: false)
         }
-        return Outcome(
-            update: Self.update(provider: provider, balance: balance, polledAt: polledAt),
-            succeeded: true
-        )
+    }
+
+    private enum KeyResolution {
+        case resolved(String)
+        case unavailable(BalanceUnavailableReason)
+    }
+
+    private func resolveKey(for account: WalletAccount) -> KeyResolution {
+        if let credentialAccount = account.credentialAccount {
+            switch keys.keyState(forAccount: credentialAccount) {
+            case .unavailable:
+                return .unavailable(BalanceUnavailableReason(.keyUnavailable))
+            case .notConfigured:
+                return .unavailable(BalanceUnavailableReason(.notConfigured))
+            case .configured:
+                guard let stored = keys.key(forAccount: credentialAccount) else {
+                    return .unavailable(BalanceUnavailableReason(.notConfigured))
+                }
+                return .resolved(stored)
+            }
+        }
+        do {
+            guard let stored = try keys.apiKey(for: account.provider) else {
+                return .unavailable(BalanceUnavailableReason(.notConfigured))
+            }
+            return .resolved(stored)
+        } catch {
+            return .unavailable(BalanceUnavailableReason(.keyUnavailable))
+        }
     }
 
     /// A poll that ended without an amount. The record carries the reason so every surface, and
     /// the snapshot the widget reads, can say why instead of only that the balance is missing.
     private func report(
         _ reason: BalanceUnavailableReason,
-        provider: String,
+        account: WalletAccount,
         polledAt: Date,
         succeeded: Bool
     ) -> Outcome {
         Outcome(
             update: .loaded(
                 AccountBalance(
-                    provider: provider,
+                    provider: account.provider.rawValue,
                     amountUSD: nil,
                     lastPolledAt: polledAt,
-                    unavailableReason: reason
+                    unavailableReason: reason,
+                    accountID: account.accountID,
+                    displayName: account.displayName
                 )
             ),
             succeeded: succeeded
@@ -147,14 +175,19 @@ public struct WalletPoller: WalletPolling {
         statusCode == 401 || statusCode == 403 ? .keyRejected : .unexpectedResponse
     }
 
-    private static func update(provider: String, balance: WalletBalance, polledAt: Date) -> BalanceUpdate {
+    private static func update(account: WalletAccount, balance: WalletBalance, polledAt: Date) -> BalanceUpdate {
         BalanceUpdate.loaded(
             AccountBalance(
-                provider: provider,
+                provider: account.provider.rawValue,
                 amountUSD: balance.amountUSD,
                 lastPolledAt: polledAt,
                 kind: balance.kind,
-                usageUSD: balance.usageUSD
+                usageUSD: balance.usageUSD,
+                accountID: account.accountID,
+                displayName: account.displayName ?? balance.label,
+                usageDailyUSD: balance.usageDailyUSD,
+                usageWeeklyUSD: balance.usageWeeklyUSD,
+                usageMonthlyUSD: balance.usageMonthlyUSD
             )
         )
     }

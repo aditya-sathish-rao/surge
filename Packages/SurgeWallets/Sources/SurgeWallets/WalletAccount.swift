@@ -8,10 +8,43 @@ import SurgeCore
 public struct WalletAccount: Sendable, Equatable {
     public let provider: Provider
     public let balanceURL: URL?
+    public let accountID: String?
+    public let displayName: String?
+    public let credentialAccount: String?
 
-    public init(provider: Provider, balanceURL: URL?) {
+    public init(
+        provider: Provider,
+        balanceURL: URL?,
+        accountID: String? = nil,
+        displayName: String? = nil,
+        credentialAccount: String? = nil
+    ) {
         self.provider = provider
         self.balanceURL = balanceURL
+        self.accountID = accountID
+        self.displayName = displayName
+        self.credentialAccount = credentialAccount
+    }
+
+    /// Maps a named API key to a pollable wallet account when its provider exposes a balance
+    /// endpoint; returns nil for providers without one.
+    public static func from(_ key: NamedAPIKey) -> WalletAccount? {
+        let url: URL?
+        switch key.provider {
+        case .deepseek:
+            url = WalletEndpoints.deepSeekBalance
+        case .openrouter:
+            url = WalletEndpoints.openRouterKey
+        case .anthropic, .openai, .google, .other:
+            return nil
+        }
+        return WalletAccount(
+            provider: key.provider,
+            balanceURL: url,
+            accountID: key.id,
+            displayName: key.label,
+            credentialAccount: key.id
+        )
     }
 
     /// The three account rows Surge shows. Anthropic currently exposes no balance endpoint.
