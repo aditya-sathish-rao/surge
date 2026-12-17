@@ -124,24 +124,61 @@ struct AgentsTab: View {
                     .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: systemContrast))
                     .monospacedDigit()
             }
-            Text(workspace.projectPath)
-                .font(SurgeTypography.path)
+            Text(workspaceSummary(for: workspace))
+                .font(SurgeTypography.meta)
                 .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: systemContrast))
-                .lineLimit(1)
-                .truncationMode(.middle)
+                .monospacedDigit()
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(workspaceAccessibilityLabel(workspace: workspace, attention: row.attentionCount))
     }
 
+    private func workspaceSummary(for workspace: WorkspaceSession) -> String {
+        let agents = [workspace.orchestrator] + workspace.workers
+        let countText = agents.count == 1 ? "1 agent" : "\(agents.count) agents"
+
+        var orderedModels: [String] = []
+        var modelCounts: [String: Int] = [:]
+        for agent in agents {
+            let name = AgentRowPresentation.displayName(forModel: agent.modelName)
+            if modelCounts[name] == nil {
+                orderedModels.append(name)
+            }
+            modelCounts[name, default: 0] += 1
+        }
+        let visibleModels = orderedModels.prefix(2).map { name -> String in
+            let count = modelCounts[name] ?? 1
+            return count > 1 ? "\(count)× \(name)" : name
+        }
+        var modelsText = visibleModels.joined(separator: " + ")
+        let overflow = orderedModels.count - visibleModels.count
+        if overflow > 0 {
+            modelsText += " +\(overflow)"
+        }
+
+        let totalInput = agents.reduce(0) { $0 + $1.inputTokens }
+        let totalCache = agents.reduce(0) { $0 + $1.cacheHitTokens }
+        let cacheDenominator = totalInput + totalCache
+        var parts = [countText]
+        if !modelsText.isEmpty {
+            parts.append(modelsText)
+        }
+        if cacheDenominator > 0 {
+            let cachePercent = Int((Double(totalCache) / Double(cacheDenominator) * 100).rounded())
+            parts.append("\(cachePercent)% cache")
+        }
+        return parts.joined(separator: " · ")
+    }
+
     private func workspaceAccessibilityLabel(workspace: WorkspaceSession, attention: Int) -> String {
-        let agents = 1 + workspace.workers.count
-        let agentText = agents == 1 ? "1 agent" : "\(agents) agents"
+        let summary = workspaceSummary(for: workspace)
         let spend = SurgeFormatting.spend(workspace.spendFigure)
         if attention > 0 {
-            return "\(workspace.name), \(workspace.projectPath). \(agentText), \(attention) need you. \(spend)."
+            return "\(workspace.name). \(summary), \(attention) need you. \(spend)."
         }
-        return "\(workspace.name), \(workspace.projectPath). \(agentText). \(spend)."
+        return "\(workspace.name). \(summary). \(spend)."
     }
 }
 
