@@ -91,6 +91,18 @@ private enum CodexFixtures {
         return try encode(record)
     }
 
+    static func taskComplete(timestamp: String = firstTimestamp) throws -> String {
+        let record: [String: Any] = [
+            "timestamp": timestamp,
+            "type": "event_msg",
+            "payload": [
+                "type": "task_complete",
+                "turn_id": "turn-1",
+            ],
+        ]
+        return try encode(record)
+    }
+
     static func userMessage(text: String, timestamp: String = firstTimestamp) throws -> String {
         let record: [String: Any] = [
             "timestamp": timestamp,
@@ -158,16 +170,16 @@ private let codexSessionID = "0196a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
 
     let turn = try #require(turns(in: events).first)
     #expect(turn.modelName == "gpt-5-codex")
-    #expect(turn.inputTokens == 1_000)
+    #expect(turn.inputTokens == 600)
     #expect(turn.outputTokens == 200)
     #expect(turn.cacheHitTokens == 400)
-    #expect(turn.currentContextTokens == 1_400)
+    #expect(turn.currentContextTokens == 1_000)
     #expect(turn.occurredAt == TranscriptFixtures.firstTimestamp)
 
     let cost = try #require(await tailer.cost(forSession: codexSessionID))
-    // 1_000 x $1.25/M + 200 x $10.00/M + 400 x $0.125/M = 0.00125 + 0.002 + 0.00005 = 0.0033
+    // 600 x $1.25/M + 200 x $10.00/M + 400 x $0.125/M = 0.00075 + 0.002 + 0.00005 = 0.0028
     let estimated = try #require(cost.locallyEstimatedUSD)
-    #expect(abs(estimated - 0.0033) < 0.000_000_1)
+    #expect(abs(estimated - 0.0028) < 0.000_000_1)
     #expect(cost.provenance == .locallyEstimated)
     #expect(cost.unavailableTurnCount == 0)
     await tailer.shutdown()
@@ -238,9 +250,10 @@ private let codexSessionID = "0196a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
     let resumed = await secondRecorder.wait(forCount: 2)
     let resumedTurns = turns(in: resumed)
     #expect(resumedTurns.count == 1)
-    #expect(resumedTurns.first?.inputTokens == 500)
+    #expect(resumedTurns.first?.inputTokens == 400)
     #expect(resumedTurns.first?.cacheHitTokens == 100)
     #expect(resumedTurns.first?.outputTokens == 50)
+    #expect(resumedTurns.first?.currentContextTokens == 500)
 
     try fixture.append(
         try CodexFixtures.tokenCount(
@@ -253,8 +266,96 @@ private let codexSessionID = "0196a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
     let later = await secondRecorder.wait(forCount: 3)
     let laterTurns = turns(in: later)
     #expect(laterTurns.count == 2)
-    #expect(laterTurns.last?.inputTokens == 200)
+    #expect(laterTurns.last?.inputTokens == 150)
+    #expect(laterTurns.last?.cacheHitTokens == 50)
     #expect(laterTurns.last?.outputTokens == 50)
+    await second.shutdown()
+}
+
+@Test func codexResumeSeedsModelAndContextWithoutFreshTurnContext() async throws {
+    let fixture = try TailerFixture()
+    defer { fixture.remove() }
+    let url = fixture.codexSessionURL(session: codexSessionID)
+    let opening = try [
+        CodexFixtures.sessionMeta(),
+        CodexFixtures.turnContext(model: "gpt-5-codex"),
+        CodexFixtures.tokenCount(
+            last: CodexFixtures.usage(input: 1_000, cached: 400, output: 200),
+            total: CodexFixtures.usage(input: 1_000, cached: 400, output: 200)
+        ),
+    ].joined(separator: "\n")
+    try fixture.append(opening + "\n", to: url)
+
+    let first = makeCodexTailer(fixture)
+    let firstRecorder = EventRecorder(first.events())
+    await first.refresh()
+    _ = await firstRecorder.wait(forCount: 2)
+    let checkpoints = await first.checkpoints()
+    await first.shutdown()
+
+    let appended = try [
+        CodexFixtures.tokenCount(
+            total: CodexFixtures.usage(input: 1_500, cached: 500, output: 250),
+            timestamp: CodexFixtures.secondTimestamp
+        ),
+        CodexFixtures.taskComplete(timestamp: CodexFixtures.thirdTimestamp),
+    ].joined(separator: "\n")
+    try fixture.append(appended + "\n", to: url)
+
+    let second = makeCodexTailer(fixture, checkpoints: checkpoints)
+    let secondRecorder = EventRecorder(second.events())
+    await second.refresh()
+
+    let events = await secondRecorder.wait(forCount: 3)
+    let recorded = turns(in: events)
+    #expect(recorded.count == 2)
+    #expect(recorded.first?.modelName == "gpt-5-codex")
+    #expect(recorded.first?.inputTokens == 400)
+    #expect(recorded.first?.cacheHitTokens == 100)
+    #expect(recorded.first?.outputTokens == 50)
+    #expect(recorded.first?.currentContextTokens == 500)
+    #expect(recorded.last?.awaitsUser == true)
+    #expect(recorded.last?.modelName == "gpt-5-codex")
+    #expect(recorded.last?.currentContextTokens == 500)
+    await second.shutdown()
+}
+
+@Test func codexResumeSeedsContextForImmediateTaskComplete() async throws {
+    let fixture = try TailerFixture()
+    defer { fixture.remove() }
+    let url = fixture.codexSessionURL(session: codexSessionID)
+    let opening = try [
+        CodexFixtures.sessionMeta(),
+        CodexFixtures.turnContext(model: "gpt-5-codex"),
+        CodexFixtures.tokenCount(
+            last: CodexFixtures.usage(input: 1_000, cached: 400, output: 200),
+            total: CodexFixtures.usage(input: 1_000, cached: 400, output: 200)
+        ),
+    ].joined(separator: "\n")
+    try fixture.append(opening + "\n", to: url)
+
+    let first = makeCodexTailer(fixture)
+    let firstRecorder = EventRecorder(first.events())
+    await first.refresh()
+    _ = await firstRecorder.wait(forCount: 2)
+    let checkpoints = await first.checkpoints()
+    await first.shutdown()
+
+    try fixture.append(
+        try CodexFixtures.taskComplete(timestamp: CodexFixtures.secondTimestamp) + "\n",
+        to: url
+    )
+
+    let second = makeCodexTailer(fixture, checkpoints: checkpoints)
+    let secondRecorder = EventRecorder(second.events())
+    await second.refresh()
+
+    let events = await secondRecorder.wait(forCount: 2)
+    let recorded = turns(in: events)
+    #expect(recorded.count == 1)
+    #expect(recorded.first?.awaitsUser == true)
+    #expect(recorded.first?.modelName == "gpt-5-codex")
+    #expect(recorded.first?.currentContextTokens == 1_000)
     await second.shutdown()
 }
 
@@ -289,7 +390,7 @@ private let codexSessionID = "0196a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
     let events = await recorder.wait(forCount: 3)
     let recorded = turns(in: events)
     #expect(recorded.count == 2)
-    #expect(recorded.map(\.inputTokens) == [500, 300])
+    #expect(recorded.map(\.inputTokens) == [400, 100])
     #expect(recorded.map(\.cacheHitTokens) == [100, 200])
     #expect(recorded.map(\.outputTokens) == [80, 60])
     await tailer.shutdown()
@@ -318,10 +419,10 @@ private let codexSessionID = "0196a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
 
     let events = await recorder.wait(forCount: 3)
     let recorded = turns(in: events)
-    #expect(recorded.map(\.inputTokens) == [100, 150])
+    #expect(recorded.map(\.inputTokens) == [50, 50])
     #expect(recorded.map(\.cacheHitTokens) == [50, 100])
     #expect(recorded.map(\.outputTokens) == [25, 50])
-    #expect(recorded.map(\.currentContextTokens) == [150, 250])
+    #expect(recorded.map(\.currentContextTokens) == [100, 150])
 
     let cost = try #require(await tailer.cost(forSession: codexSessionID))
     #expect(cost.locallyEstimatedUSD == nil)
@@ -359,7 +460,7 @@ private let codexSessionID = "0196a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
     let events = await recorder.wait(forCount: 2)
     let recorded = turns(in: events)
     #expect(recorded.count == 1)
-    #expect(recorded.first?.inputTokens == 40)
+    #expect(recorded.first?.inputTokens == 20)
     #expect(recorded.first?.cacheHitTokens == 20)
     #expect(recorded.first?.outputTokens == 10)
     await tailer.shutdown()

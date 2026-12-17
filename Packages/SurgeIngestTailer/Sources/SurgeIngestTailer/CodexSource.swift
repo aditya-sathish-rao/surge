@@ -58,7 +58,14 @@ struct CodexReader: TranscriptFileReader {
     mutating func prepareForResume(from url: URL, offset: UInt64) {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return }
         defer { try? handle.close() }
-        previousTotalUsage = Self.lastTotalUsage(before: offset, in: handle)
+        let resume = Self.resumeState(before: offset, in: handle)
+        previousTotalUsage = resume.previousTotalUsage
+        if let model = resume.model {
+            self.model = model
+        }
+        if let lastContextTokens = resume.lastContextTokens {
+            self.lastContextTokens = lastContextTokens
+        }
     }
 
     mutating func ingest(line: Data, at date: Date) -> SourceEntry {
@@ -113,10 +120,11 @@ struct CodexReader: TranscriptFileReader {
             previousTotalUsage = totalUsage
         }
 
-        let inputTokens = max(0, turnUsage.inputTokens)
-        let cacheHitTokens = max(0, turnUsage.cachedInputTokens)
+        let rawInputTokens = max(0, turnUsage.inputTokens)
+        let cacheHitTokens = min(max(0, turnUsage.cachedInputTokens), rawInputTokens)
+        let inputTokens = rawInputTokens - cacheHitTokens
         let outputTokens = max(0, turnUsage.outputTokens)
-        let currentContextTokens = inputTokens + cacheHitTokens
+        let currentContextTokens = rawInputTokens
         lastContextTokens = currentContextTokens
         let cost =
             pricing.estimatedCostUSD(
@@ -144,8 +152,17 @@ struct CodexReader: TranscriptFileReader {
         )
     }
 
-    private static func lastTotalUsage(before offset: UInt64, in handle: FileHandle) -> CodexTokenUsage? {
-        guard offset > 0 else { return nil }
+    private struct ResumeState {
+        var previousTotalUsage: CodexTokenUsage?
+        var model: String?
+        var lastContextTokens: Int?
+        var pendingContextTotal: CodexTokenUsage?
+        var contextResolved = false
+    }
+
+    private static func resumeState(before offset: UInt64, in handle: FileHandle) -> ResumeState {
+        var state = ResumeState()
+        guard offset > 0 else { return state }
         let chunkSize: UInt64 = 65_536
         var end = offset
         var suffix = Data()
@@ -154,7 +171,7 @@ struct CodexReader: TranscriptFileReader {
             do {
                 try handle.seek(toOffset: start)
                 guard let data = try handle.read(upToCount: Int(end - start)), !data.isEmpty else {
-                    return nil
+                    return state
                 }
                 var buffer = data
                 buffer.append(suffix)
@@ -172,24 +189,49 @@ struct CodexReader: TranscriptFileReader {
                     suffix = Data()
                 }
                 for line in lines.reversed() where !line.isEmpty {
-                    if let usage = totalUsage(from: Data(line)) {
-                        return usage
+                    guard let record = try? JSONDecoder().decode(CodexRecord.self, from: Data(line)) else {
+                        continue
+                    }
+                    if record.type == "turn_context" {
+                        if state.model == nil, let name = record.payload?.model, !name.isEmpty {
+                            state.model = name
+                        }
+                    } else if record.type == "event_msg",
+                        record.payload?.type == "token_count",
+                        let info = record.payload?.info,
+                        info.lastTokenUsage != nil || info.totalTokenUsage != nil
+                    {
+                        if state.previousTotalUsage == nil, let total = info.totalTokenUsage {
+                            state.previousTotalUsage = total
+                        }
+                        if !state.contextResolved {
+                            if let pending = state.pendingContextTotal {
+                                if let older = info.totalTokenUsage {
+                                    state.lastContextTokens = max(0, pending.delta(from: older).inputTokens)
+                                    state.contextResolved = true
+                                    state.pendingContextTotal = nil
+                                }
+                            } else if let last = info.lastTokenUsage {
+                                state.lastContextTokens = max(0, last.inputTokens)
+                                state.contextResolved = true
+                            } else if let total = info.totalTokenUsage {
+                                state.pendingContextTotal = total
+                            }
+                        }
+                    }
+                    if state.previousTotalUsage != nil, state.model != nil, state.contextResolved {
+                        break
                     }
                 }
             } catch {
-                return nil
+                return state
             }
             end = start
         }
-        return nil
-    }
-
-    private static func totalUsage(from line: Data) -> CodexTokenUsage? {
-        guard let record = try? JSONDecoder().decode(CodexRecord.self, from: line),
-            record.type == "event_msg",
-            record.payload?.type == "token_count"
-        else { return nil }
-        return record.payload?.info?.totalTokenUsage
+        if !state.contextResolved, let pending = state.pendingContextTotal {
+            state.lastContextTokens = max(0, pending.inputTokens)
+        }
+        return state
     }
 
     private func taskComplete(from record: CodexRecord) -> SourceEntry {

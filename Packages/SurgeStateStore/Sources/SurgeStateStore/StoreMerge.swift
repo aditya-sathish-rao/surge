@@ -191,15 +191,34 @@ extension SurgeStateStore {
             keyed.attribution = nil
             replace(keyed, at: location.projectPath)
         }
-        resolveAttributionIfNeeded(forAgentID: usage.workerID)
-        guard let refreshed = agentLocation(forID: usage.workerID) else { return }
-        var agent = refreshed.agent
+        guard let current = agentLocation(forID: usage.workerID) else { return }
+        var agent = current.agent
+        let previousProvider = agent.provider
+        let previousModelName = agent.modelName
         let usageWindow = contextWindowForTurn(
             reported: nil,
-            currentModel: agent.modelName,
+            currentModel: previousModelName,
             currentWindow: agent.maxContextWindow,
             newModel: usage.modelName
         )
+        agent.recordActivity(
+            at: usage.occurredAt,
+            modelName: usage.modelName,
+            provider: usage.provider,
+            contextTokens: usage.currentContextTokens,
+            maxContextWindow: usageWindow
+        )
+        let providerChanged = agent.provider != previousProvider
+        let modelChanged = agent.modelName != previousModelName
+        if providerChanged || modelChanged || agent.attribution == nil {
+            if providerChanged || modelChanged {
+                agent.attribution = nil
+            }
+            replace(agent, at: current.projectPath)
+            resolveAttributionIfNeeded(forAgentID: usage.workerID)
+            guard let refreshed = agentLocation(forID: usage.workerID) else { return }
+            agent = refreshed.agent
+        }
         agent.inputTokens += usage.inputTokens
         agent.outputTokens += usage.outputTokens
         agent.cacheHitTokens += usage.cacheHitTokens
@@ -211,14 +230,7 @@ extension SurgeStateStore {
             cacheHitTokens: usage.cacheHitTokens,
             providerReportedUSD: usage.reportedCostUSD
         )
-        agent.recordActivity(
-            at: usage.occurredAt,
-            modelName: usage.modelName,
-            provider: usage.provider,
-            contextTokens: usage.currentContextTokens,
-            maxContextWindow: usageWindow
-        )
-        replace(agent, at: location.projectPath)
+        replace(agent, at: current.projectPath)
     }
 
     func merge(status: AgentStatus, for agentID: String, at occurredAt: Date) {

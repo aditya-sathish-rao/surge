@@ -135,7 +135,7 @@ struct AwaitsUserTests {
         #expect(turnEvents.last?.inputTokens == 0)
         #expect(turnEvents.last?.outputTokens == 0)
         #expect(turnEvents.last?.cacheHitTokens == 0)
-        #expect(turnEvents.last?.currentContextTokens == 150)
+        #expect(turnEvents.last?.currentContextTokens == 100)
         #expect(turnEvents.last?.modelName == "gpt-5-codex")
         #expect(String(describing: events).contains("SECRET_CODEX_RESPONSE_TEXT") == false)
         await tailer.shutdown()

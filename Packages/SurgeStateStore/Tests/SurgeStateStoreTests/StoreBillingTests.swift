@@ -296,6 +296,50 @@ struct StoreBillingTests {
         #expect(openRouter.costSource != .balanceDerived)
     }
 
+    @Test func aProxyUsageModelSwitchReattributesBeforeBookingThatUsage() async throws {
+        let clock = TestClock(StoreFixture.referenceDate)
+        let pipelines = StoreFixture.pipelines(clock: clock)
+
+        await pipelines.store.apply(
+            .workerAppeared(StoreFixture.worker("worker-1", model: "deepseek-chat", provider: "deepseek"))
+        )
+        var node = try #require(agent("worker-1", in: await pipelines.store.tree))
+        #expect(node.billingAccount?.id == "deepseek")
+
+        await pipelines.store.apply(
+            .usage(
+                StoreFixture.usage(
+                    "worker-1",
+                    model: "claude-sonnet",
+                    provider: "openrouter",
+                    input: 1_000,
+                    output: 100,
+                    at: 1
+                )
+            )
+        )
+        node = try #require(agent("worker-1", in: await pipelines.store.tree))
+        #expect(node.billingAccount?.id == "anthropic")
+        #expect(node.provider == "anthropic")
+        #expect(node.costSource == .estimated)
+
+        await pipelines.store.apply(
+            .usage(
+                StoreFixture.usage(
+                    "worker-1",
+                    model: "deepseek-chat",
+                    provider: "deepseek",
+                    input: 500,
+                    output: 50,
+                    at: 2
+                )
+            )
+        )
+        node = try #require(agent("worker-1", in: await pipelines.store.tree))
+        #expect(node.billingAccount?.id == "deepseek")
+        #expect(node.provider == "deepseek")
+    }
+
     @Test func aNamedKeyFingerprintAttributesProxyWorkersAndUsage() async throws {
         let clock = TestClock(StoreFixture.referenceDate)
         let named = BillingAccount(
