@@ -34,6 +34,7 @@ public struct PillTabs: View {
             value: selection
         )
         .focusable()
+        .focusEffectDisabled()
         .onMoveCommand { direction in
             switch direction {
             case .left: select(offset: -1)

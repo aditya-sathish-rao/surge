@@ -216,7 +216,7 @@ public struct BalancesCard: View {
     private func row(_ presentation: BalancePresentation) -> some View {
         VStack(alignment: .leading, spacing: SurgeSpacing.space1) {
             HStack(spacing: SurgeSpacing.space1) {
-                ProviderDot(provider: presentation.provider)
+                BrandIcon(brand: BrandKind.resolve(modelName: "", provider: presentation.provider), size: 12)
                 rowDetails(presentation)
                 Spacer(minLength: SurgeSpacing.space2)
                 if let usageText = presentation.usageText {
@@ -239,7 +239,7 @@ public struct BalancesCard: View {
                     .font(SurgeUIFont.balanceCaption)
                     .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: contrastLevel))
                     .monospacedDigit()
-                    .padding(.leading, SurgeUIStyle.providerDotSize + SurgeSpacing.space1)
+                    .padding(.leading, 12 + SurgeSpacing.space1)
             }
             if let fraction = presentation.quotaFraction {
                 quotaBar(fraction: fraction, presentation: presentation)

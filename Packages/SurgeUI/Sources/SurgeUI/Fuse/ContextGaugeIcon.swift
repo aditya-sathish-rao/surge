@@ -1,0 +1,54 @@
+import SurgeCore
+import SwiftUI
+
+/// Compact circular context gauge icon whose arc shifts color with `ContextLevel`.
+public struct ContextGaugeIcon: View {
+    private let ratio: Double
+    private let level: ContextLevel
+    private let size: CGFloat
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var systemContrast
+    @Environment(\.surgeAppearance) private var appearance
+
+    private var contrastLevel: ColorSchemeContrast {
+        SurgeAccessibility.contrast(appearance, system: systemContrast)
+    }
+
+    public init(ratio: Double, level: ContextLevel, size: CGFloat = 12) {
+        self.ratio = ratio
+        self.level = level
+        self.size = size
+    }
+
+    public var body: some View {
+        let clamped = min(max(ratio, 0), 1)
+        let strokeWidth = max(1.6, size * 0.18)
+
+        ZStack {
+            Circle()
+                .stroke(SurgeColors.tile(for: colorScheme), lineWidth: strokeWidth)
+            Circle()
+                .trim(from: 0, to: clamped)
+                .stroke(
+                    arcColor(clampedRatio: clamped),
+                    style: StrokeStyle(lineWidth: strokeWidth, lineCap: .round)
+                )
+                .rotationEffect(.degrees(-90))
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+
+    private func arcColor(clampedRatio: Double) -> Color {
+        switch level {
+        case .normal:
+            clampedRatio <= 0
+                ? SurgeInk.secondary(for: colorScheme, contrast: contrastLevel)
+                : SurgeColors.green
+        case .high:
+            SurgeColors.caution
+        case .nearLimit:
+            SurgeColors.alert
+        }
+    }
+}
