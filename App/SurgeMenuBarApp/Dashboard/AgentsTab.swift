@@ -9,8 +9,10 @@ struct AgentsTab: View {
     let model: AppModel
     @Binding var filter: WorkspaceFilter
     @Binding var expandedAgentID: String?
+    @State private var collapsedWorkspaces: Set<UUID> = []
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     private var workspaces: [WorkspaceRow] {
         let rows = model.storeModel.workspaces
@@ -43,19 +45,60 @@ struct AgentsTab: View {
     }
 
     private func workspaceSection(_ row: WorkspaceRow) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let workspace = row.workspace
+        let isCollapsed = collapsedWorkspaces.contains(workspace.id)
+        return VStack(alignment: .leading, spacing: SurgeSpacing.space1) {
             workspaceHeader(row)
-            ForEach(agents(in: row.workspace)) { entry in
-                AgentRowItem(
-                    model: model,
-                    workspace: row.workspace,
-                    agent: entry.agent,
-                    isSubAgent: entry.isSubAgent,
-                    expandedAgentID: $expandedAgentID
-                )
+            AgentRowItem(
+                model: model,
+                workspace: workspace,
+                agent: workspace.orchestrator,
+                isSubAgent: false,
+                expandedAgentID: $expandedAgentID
+            )
+            if !workspace.workers.isEmpty {
+                workersToggle(workspace: workspace, isCollapsed: isCollapsed)
+                if !isCollapsed {
+                    ForEach(workspace.workers) { worker in
+                        AgentRowItem(
+                            model: model,
+                            workspace: workspace,
+                            agent: worker,
+                            isSubAgent: true,
+                            expandedAgentID: $expandedAgentID
+                        )
+                        .padding(.bottom, SurgeSpacing.space1)
+                    }
+                }
             }
         }
         .padding(.top, SurgeSpacing.space1)
+        .animation(systemReduceMotion ? nil : .easeInOut(duration: 0.15), value: isCollapsed)
+    }
+
+    private func workersToggle(workspace: WorkspaceSession, isCollapsed: Bool) -> some View {
+        let count = workspace.workers.count
+        let label = count == 1 ? "1 worker" : "\(count) workers"
+        return Button {
+            if isCollapsed {
+                collapsedWorkspaces.remove(workspace.id)
+            } else {
+                collapsedWorkspaces.insert(workspace.id)
+            }
+        } label: {
+            HStack(spacing: SurgeSpacing.space1) {
+                Image(systemName: isCollapsed ? "chevron.right" : "chevron.down")
+                    .font(SurgeTypography.label)
+                Text(label)
+                    .font(SurgeTypography.label)
+                    .monospacedDigit()
+            }
+            .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: systemContrast))
+            .padding(.vertical, 2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isCollapsed ? "Show \(label)" : "Hide \(label)")
     }
 
     private func workspaceHeader(_ row: WorkspaceRow) -> some View {
@@ -100,18 +143,6 @@ struct AgentsTab: View {
         }
         return "\(workspace.name), \(workspace.projectPath). \(agentText). \(spend)."
     }
-
-    private func agents(in workspace: WorkspaceSession) -> [AgentEntry] {
-        [AgentEntry(agent: workspace.orchestrator, isSubAgent: false)]
-            + workspace.workers.map { AgentEntry(agent: $0, isSubAgent: true) }
-    }
-}
-
-private struct AgentEntry: Identifiable {
-    let agent: AgentNode
-    let isSubAgent: Bool
-
-    var id: String { agent.id }
 }
 
 /// One agent row, its inline detail when expanded, and its utility menu.
