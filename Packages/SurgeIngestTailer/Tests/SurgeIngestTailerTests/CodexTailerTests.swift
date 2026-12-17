@@ -548,7 +548,7 @@ private let codexSessionID = "0196a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
     try fixture.truncate(to: replacement + "\n", at: url)
     await tailer.refresh()
 
-    let events = await recorder.wait(forCount: 4)
+    let events = await recorder.wait(forCount: 5)
     #expect(turns(in: events).map(\.inputTokens) == [10, 20, 15])
     #expect(turns(in: events).last?.outputTokens == 3)
     await tailer.shutdown()

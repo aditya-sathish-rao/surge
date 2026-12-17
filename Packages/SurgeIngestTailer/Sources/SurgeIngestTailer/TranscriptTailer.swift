@@ -386,11 +386,9 @@ extension TranscriptTailer {
         state.offset = 0
         state.pending = Data()
         state.reader = adapter.makeReader()
-        if state.countsFromStart == false {
-            state.countsFromStart = true
-            if state.appeared {
-                state.appearanceDirty = true
-            }
+        state.countsFromStart = true
+        if state.appeared {
+            state.appearanceDirty = true
         }
     }
 

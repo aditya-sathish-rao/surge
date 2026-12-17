@@ -56,13 +56,18 @@ enum WindowFocuser {
         }
 
         let runningApps = NSWorkspace.shared.runningApplications
-        if harness == .antigravity, let app = runningApps.first(where: { matches($0, query: "antigravity") }) {
-            return await activate(app)
+        if harness == .antigravity {
+            let antigravityApps = userFacingApps(in: runningApps).filter { matches($0, query: "antigravity") }
+            for app in antigravityApps {
+                if await activate(app) {
+                    return true
+                }
+            }
         }
 
         let terminals = terminalCandidates(in: runningApps)
-        if !terminals.isEmpty {
-            return await focusTerminal(terminals)
+        if !terminals.isEmpty, await focusTerminal(terminals) {
+            return true
         }
 
         guard !projectPath.isEmpty, FileManager.default.fileExists(atPath: projectPath) else {
@@ -104,19 +109,15 @@ enum WindowFocuser {
     }
 
     private static func selectHerdrAgent(_ candidates: [HerdrAgent], harness: HarnessIdentity.Kind?) -> HerdrAgent? {
-        guard !candidates.isEmpty else { return nil }
-        if candidates.count == 1 { return candidates[0] }
         let names = herdrAgentNames(for: harness)
-        if !names.isEmpty {
-            let named = candidates.filter { agent in
-                guard let kind = agent.agent?.lowercased() else { return false }
-                return names.contains(kind)
-            }
-            if named.count == 1 { return named[0] }
-            if let focused = named.first(where: { $0.focused == true }) { return focused }
-            if let first = named.first { return first }
+        guard !names.isEmpty else { return nil }
+        let eligible = candidates.filter { agent in
+            guard let kind = agent.agent?.lowercased() else { return false }
+            return names.contains(kind)
         }
-        return candidates.first(where: { $0.focused == true }) ?? candidates[0]
+        guard !eligible.isEmpty else { return nil }
+        if eligible.count == 1 { return eligible[0] }
+        return eligible.first(where: { $0.focused == true }) ?? eligible[0]
     }
 
     private static func herdrAgentNames(for harness: HarnessIdentity.Kind?) -> Set<String> {
@@ -131,10 +132,22 @@ enum WindowFocuser {
         }
     }
 
+    private static func userFacingApps(in runningApps: [NSRunningApplication]) -> [NSRunningApplication] {
+        runningApps.filter { !$0.isTerminated && $0.activationPolicy == .regular }
+    }
+
     private static func terminalCandidates(in runningApps: [NSRunningApplication]) -> [NSRunningApplication] {
-        terminalAndIDEPriority.compactMap { candidate in
-            runningApps.first(where: { matches($0, query: candidate) })
+        let apps = userFacingApps(in: runningApps)
+        var result: [NSRunningApplication] = []
+        var seen: Set<pid_t> = []
+        for candidate in terminalAndIDEPriority {
+            for app in apps where matches(app, query: candidate) {
+                if seen.insert(app.processIdentifier).inserted {
+                    result.append(app)
+                }
+            }
         }
+        return result
     }
 
     private static func focusTerminal(_ terminals: [NSRunningApplication]) async -> Bool {
@@ -241,11 +254,15 @@ enum WindowFocuser {
     }
 
     private static func matches(_ app: NSRunningApplication, query: String) -> Bool {
-        if let name = app.localizedName, name.localizedCaseInsensitiveContains(query) {
+        guard !app.isTerminated, app.activationPolicy == .regular else { return false }
+        if let name = app.localizedName, name.caseInsensitiveCompare(query) == .orderedSame {
             return true
         }
-        if let bundleID = app.bundleIdentifier, bundleID.localizedCaseInsensitiveContains(query) {
-            return true
+        if let bundleID = app.bundleIdentifier?.lowercased() {
+            let normalized = query.lowercased()
+            if bundleID == normalized || bundleID.hasSuffix(".\(normalized)") {
+                return true
+            }
         }
         return false
     }

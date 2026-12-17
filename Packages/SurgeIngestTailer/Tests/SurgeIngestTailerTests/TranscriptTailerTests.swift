@@ -273,8 +273,38 @@ private func makeTailer(
     try fixture.truncate(to: rewritten, at: url)
     await tailer.refresh()
 
-    let events = await recorder.wait(forCount: 4)
+    let events = await recorder.wait(forCount: 5)
     #expect(turns(in: events).map(\.inputTokens) == [10, 20, 77])
+    #expect(appeared(in: events).last?.countsFromStart == true)
+    await tailer.shutdown()
+}
+
+@Test func truncatingAnEndedTranscriptPublishesFullReplayNotPartial() async throws {
+    let fixture = try TailerFixture()
+    defer { fixture.remove() }
+    let url = fixture.sessionURL(session: "session-1")
+    try fixture.append(try TranscriptFixtures.turn(TurnFixture(input: 10, output: 2)) + "\n", to: url)
+
+    let tailer = makeTailer(fixture)
+    let recorder = EventRecorder(tailer.events())
+    await tailer.refresh()
+    _ = await recorder.wait(forCount: 2)
+
+    fixture.clock.advance(by: TailerDefaults.sessionEndedIdleSeconds + 1)
+    await tailer.refresh()
+    _ = await recorder.wait(forCount: 3)
+
+    try fixture.truncate(
+        to: try TranscriptFixtures.turn(TurnFixture(input: 7, output: 1)) + "\n",
+        at: url
+    )
+    await tailer.refresh()
+
+    let events = await recorder.wait(forCount: 5)
+    let descriptors = appeared(in: events)
+    #expect(descriptors.count == 2)
+    #expect(descriptors.last?.countsFromStart == true)
+    #expect(turns(in: events).last?.inputTokens == 7)
     await tailer.shutdown()
 }
 
@@ -298,8 +328,9 @@ private func makeTailer(
     try fixture.replaceFile(at: url, with: rewritten)
     await tailer.refresh()
 
-    let events = await recorder.wait(forCount: 4)
+    let events = await recorder.wait(forCount: 5)
     #expect(turns(in: events).map(\.inputTokens) == [10, 20, 55])
+    #expect(appeared(in: events).last?.countsFromStart == true)
     await tailer.shutdown()
 }
 

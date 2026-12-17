@@ -259,7 +259,7 @@ let piSession = "pi-session"
     try fixture.truncate(to: try PiSessionFixtures.turn(PiTurnFixture(input: 77, output: 8)) + "\n", at: url)
     await tailer.refresh()
 
-    let events = await recorder.wait(forCount: 4)
+    let events = await recorder.wait(forCount: 5)
     #expect(turns(in: events).map(\.inputTokens) == [10, 20, 77])
     await tailer.shutdown()
 }

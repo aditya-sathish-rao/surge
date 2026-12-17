@@ -282,7 +282,7 @@ struct AntigravityTailerTests {
         )
         await tailer.refresh()
 
-        let events = await recorder.wait(forCount: 4)
+        let events = await recorder.wait(forCount: 5)
         let recordedTurns = turns(in: events)
         #expect(recordedTurns.last?.eventID == "step-3")
         #expect(recordedTurns.last?.inputTokens == 42)
