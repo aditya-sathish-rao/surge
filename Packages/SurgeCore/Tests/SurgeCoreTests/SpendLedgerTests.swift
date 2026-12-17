@@ -4,19 +4,19 @@ import Testing
 
 @Suite("Daily spend ledger")
 struct SpendLedgerTests {
-    private let calendar: Calendar = {
+    let calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC") ?? .gmt
         return calendar
     }()
 
-    private var now: Date { calendar.startOfDay(for: SurgeFixtures.referenceDate).addingTimeInterval(12 * 3600) }
+    var now: Date { calendar.startOfDay(for: SurgeFixtures.referenceDate).addingTimeInterval(12 * 3600) }
 
-    private func day(_ offset: Int) -> Date {
+    func day(_ offset: Int) -> Date {
         calendar.date(byAdding: .day, value: offset, to: now) ?? now
     }
 
-    private func agent(
+    func agent(
         _ id: String,
         provider: String,
         cost: Double,
@@ -39,7 +39,7 @@ struct SpendLedgerTests {
         )
     }
 
-    private func workspace(_ agents: [AgentNode]) -> WorkspaceSession {
+    func workspace(_ agents: [AgentNode]) -> WorkspaceSession {
         WorkspaceSession(
             projectPath: "/Users/dev/code/surge",
             orchestrator: agents[0],
@@ -47,11 +47,11 @@ struct SpendLedgerTests {
         )
     }
 
-    private func balance(_ provider: String, _ amount: Double) -> AccountBalance {
+    func balance(_ provider: String, _ amount: Double) -> AccountBalance {
         AccountBalance(provider: provider, amountUSD: amount, lastPolledAt: now)
     }
 
-    private var delta: Double { 0.000_001 }
+    var delta: Double { 0.000_001 }
 
     @Test func spendIsGroupedByProviderFamilyAndNeverByHarnessName() {
         var ledger = DailySpendLedger(calendar: calendar)
@@ -278,150 +278,4 @@ struct SpendLedgerTests {
         #expect(abs(ledger.todayTotal(at: now) - 0.05) < delta)
     }
 
-    @Test func replayedAgentHoldsSeededCostBaselineUntilNewSpendExceedsIt() {
-        let seeded = agent("session-1", provider: "deepseek", cost: 0.50, source: .estimated)
-        let seed = SurgeSnapshot(
-            generatedAt: now.addingTimeInterval(-600),
-            workspaces: [workspace([seeded])],
-            balances: [],
-            dailySpend: []
-        )
-        var ledger = DailySpendLedger(seed: seed, calendar: calendar)
-
-        ledger.record(
-            workspaces: [workspace([agent("session-1", provider: "deepseek", cost: 0.10, source: .estimated)])],
-            at: now
-        )
-        #expect(ledger.todayTotal(at: now) == 0)
-
-        ledger.record(
-            workspaces: [workspace([agent("session-1", provider: "deepseek", cost: 0.50, source: .estimated)])],
-            at: now
-        )
-        #expect(ledger.todayTotal(at: now) == 0)
-
-        ledger.record(
-            workspaces: [workspace([agent("session-1", provider: "deepseek", cost: 0.60, source: .estimated)])],
-            at: now
-        )
-        #expect(abs(ledger.todayTotal(at: now) - 0.10) < delta)
-    }
-
-    @Test func spendAfterDisplayPurgeAndRecreateIsBooked() {
-        var ledger = DailySpendLedger(calendar: calendar)
-        ledger.record(
-            workspaces: [workspace([agent("session-1", provider: "deepseek", cost: 0.50, source: .estimated)])],
-            at: now
-        )
-        ledger.record(workspaces: [], at: now)
-        ledger.record(
-            workspaces: [workspace([agent("session-1", provider: "deepseek", cost: 0.05, source: .estimated)])],
-            at: now
-        )
-
-        #expect(abs(ledger.todayTotal(at: now) - 0.55) < delta)
-    }
-
-    @Test func relaunchWithinTenMinutesRebasesFullReplayOverPartialCostBaseline() {
-        let partial = agent(
-            "session-1",
-            provider: "deepseek",
-            cost: 0.05,
-            source: .estimated,
-            countsFromStart: false
-        )
-        let seed = SurgeSnapshot(
-            generatedAt: now.addingTimeInterval(-300),
-            workspaces: [workspace([partial])],
-            balances: [],
-            dailySpend: [DailySpendPoint(date: now, spendByProvider: ["deepseek": 0.05])]
-        )
-        var ledger = DailySpendLedger(seed: seed, calendar: calendar)
-
-        ledger.record(
-            workspaces: [
-                workspace([
-                    agent("session-1", provider: "deepseek", cost: 0.55, source: .estimated, countsFromStart: true)
-                ])
-            ],
-            at: now
-        )
-        #expect(abs(ledger.todayTotal(at: now) - 0.05) < delta)
-
-        ledger.record(
-            workspaces: [
-                workspace([
-                    agent("session-1", provider: "deepseek", cost: 0.57, source: .estimated, countsFromStart: true)
-                ])
-            ],
-            at: now
-        )
-        #expect(abs(ledger.todayTotal(at: now) - 0.07) < delta)
-    }
-
-    @Test func partialBaselineAfterPurgeRecreateThenFullReplayRebases() {
-        var ledger = DailySpendLedger(calendar: calendar)
-        ledger.record(
-            workspaces: [
-                workspace([
-                    agent("session-1", provider: "deepseek", cost: 0.05, source: .estimated, countsFromStart: false)
-                ])
-            ],
-            at: now
-        )
-        ledger.record(workspaces: [], at: now)
-        ledger.record(
-            workspaces: [
-                workspace([
-                    agent("session-1", provider: "deepseek", cost: 0.03, source: .estimated, countsFromStart: false)
-                ])
-            ],
-            at: now
-        )
-        #expect(abs(ledger.todayTotal(at: now) - 0.08) < delta)
-
-        let seed = SurgeSnapshot(
-            generatedAt: now,
-            workspaces: [
-                workspace([
-                    agent("session-1", provider: "deepseek", cost: 0.03, source: .estimated, countsFromStart: false)
-                ])
-            ],
-            balances: [],
-            dailySpend: [ledger.todayPoint(at: now)]
-        )
-        var relaunched = DailySpendLedger(seed: seed, calendar: calendar)
-        relaunched.record(
-            workspaces: [
-                workspace([
-                    agent("session-1", provider: "deepseek", cost: 0.55, source: .estimated, countsFromStart: true)
-                ])
-            ],
-            at: now
-        )
-        #expect(abs(relaunched.todayTotal(at: now) - 0.08) < delta)
-
-        relaunched.record(
-            workspaces: [
-                workspace([
-                    agent("session-1", provider: "deepseek", cost: 0.57, source: .estimated, countsFromStart: true)
-                ])
-            ],
-            at: now
-        )
-        #expect(abs(relaunched.todayTotal(at: now) - 0.10) < delta)
-    }
-
-    @Test func aLedgerKeepsOnlyTheRetentionWindow() {
-        var ledger = DailySpendLedger(calendar: calendar)
-        let old = agent("worker-old", provider: "deepseek", cost: 0.02, source: .harnessReported)
-        let oldDay = day(-20)
-        ledger.record(workspaces: [workspace([old])], at: oldDay)
-        #expect(abs(ledger.todayTotal(at: oldDay) - 0.02) < delta)
-
-        ledger.record(workspaces: [], at: now)
-
-        #expect(ledger.todayTotal(at: oldDay) == 0)
-        #expect(ledger.lastDays(DailySpendLedger.retentionDays, at: now).count == DailySpendLedger.retentionDays)
-    }
 }

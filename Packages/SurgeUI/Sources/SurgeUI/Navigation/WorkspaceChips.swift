@@ -81,22 +81,12 @@ public struct WorkspaceChips: View {
         _selection = selection
     }
 
+    @State private var showFilter = false
+
     public var body: some View {
         let current = chips.current(for: selection)
-        Menu {
-            ForEach(chips) { chip in
-                Button {
-                    selection = chip.filter
-                } label: {
-                    if chip.filter == selection {
-                        Label(chip.titleWithCount, systemImage: "checkmark")
-                    } else {
-                        Text(chip.titleWithCount)
-                    }
-                }
-                .accessibilityLabel(chip.accessibilityLabel)
-                .accessibilityAddTraits(chip.filter == selection ? [.isSelected] : [])
-            }
+        Button {
+            showFilter = true
         } label: {
             HStack(spacing: SurgeSpacing.space1) {
                 Text(current.title)
@@ -113,8 +103,41 @@ public struct WorkspaceChips: View {
             .background(SurgeInk.primary(for: colorScheme), in: Capsule())
             .contentShape(Capsule())
         }
-        .menuStyle(.borderlessButton)
+        .buttonStyle(.plain)
         .accessibilityLabel("Workspace filter, \(current.accessibilityLabel)")
         .accessibilityHint("Choose a workspace")
+        .popover(isPresented: $showFilter) {
+            VStack(alignment: .leading, spacing: SurgeSpacing.space1) {
+                ForEach(chips) { chip in
+                    Button {
+                        selection = chip.filter
+                        showFilter = false
+                    } label: {
+                        HStack(spacing: SurgeSpacing.space1) {
+                            if chip.filter == selection {
+                                Image(systemName: "checkmark")
+                                    .accessibilityHidden(true)
+                            } else {
+                                Color.clear
+                                    .frame(width: 13, height: 13)
+                                    .accessibilityHidden(true)
+                            }
+                            Text(chip.titleWithCount)
+                                .font(SurgeUIFont.chipLabel)
+                                .foregroundStyle(SurgeInk.primary(for: colorScheme))
+                        }
+                        .padding(.horizontal, SurgeSpacing.space1)
+                        .padding(.vertical, SurgeSpacing.space1)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(chip.accessibilityLabel)
+                    .accessibilityAddTraits(chip.filter == selection ? [.isSelected] : [])
+                }
+            }
+            .padding(SurgeSpacing.space1)
+            .frame(minWidth: 180, alignment: .leading)
+        }
     }
+
 }

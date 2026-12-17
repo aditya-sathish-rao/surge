@@ -47,7 +47,13 @@ struct NotificationOptions: Equatable, Sendable {
 /// everything that was already running. After that, one alert is chosen per agent whose state
 /// crossed into waiting, stalled or done. Muted agents still update their recorded state.
 struct NotificationPlanner: Equatable {
+    /// How long after an agent is first seen its transitions stay silent. The tailer replays
+    /// history at launch as a burst of session-then-turn events milliseconds apart; those
+    /// working-to-waiting replays are the state the agent was already in, not news.
+    static let initialSweepWindow: TimeInterval = 2
+
     private var statuses: [String: AgentStatus] = [:]
+    private var firstSeenAt: [String: Date] = [:]
     private var hasObserved = false
 
     mutating func evaluate(
@@ -57,6 +63,9 @@ struct NotificationPlanner: Equatable {
     ) -> [AgentAlert] {
         defer {
             statuses = Dictionary(agents.map { ($0.id, $0.status) }, uniquingKeysWith: { _, latest in latest })
+            for agent in agents where firstSeenAt[agent.id] == nil {
+                firstSeenAt[agent.id] = now
+            }
             hasObserved = true
         }
         guard hasObserved else { return [] }
@@ -65,6 +74,8 @@ struct NotificationPlanner: Equatable {
             guard let previous = statuses[agent.id], !Self.isSamePhase(previous, agent.status) else {
                 return nil
             }
+            let seenFor = now.timeIntervalSince(firstSeenAt[agent.id] ?? now)
+            guard seenFor >= Self.initialSweepWindow else { return nil }
             return alert(for: agent, options: options, now: now)
         }
     }

@@ -123,6 +123,8 @@ public struct AgentRow: View {
         }
         .padding(.horizontal, 5)
         .padding(.vertical, 1.5)
+        .fixedSize(horizontal: true, vertical: false)
+        .layoutPriority(2)
         .background(
             SurgeInk.primary(for: colorScheme).opacity(SurgeUIStyle.controlFillOpacity),
             in: Capsule()
