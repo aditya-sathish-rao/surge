@@ -64,7 +64,6 @@ enum WidgetStyle {
             contrast == .increased ? skeletonOpacityIncreasedContrast : skeletonOpacity
         )
     }
-    }
 
     static func contrast(_ appearance: SurgeAppearance?, system: ColorSchemeContrast) -> ColorSchemeContrast {
         appearance?.contrast ?? system

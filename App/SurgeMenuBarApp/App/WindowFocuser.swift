@@ -58,8 +58,10 @@ enum WindowFocuser {
         guard !terminals.isEmpty else { return false }
 
         let projectName = URL(fileURLWithPath: projectPath).lastPathComponent
-        if !projectName.isEmpty,
-           let app = terminals.first(where: { windowTitles(for: $0).contains { $0.localizedCaseInsensitiveContains(projectName) } }) {
+        let titled = terminals.first { app in
+            windowTitles(for: app).contains { $0.localizedCaseInsensitiveContains(projectName) }
+        }
+        if !projectName.isEmpty, let app = titled {
             return app.activate()
         }
         if terminals.count == 1 {

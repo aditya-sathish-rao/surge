@@ -89,7 +89,8 @@ struct SmallWidgetView: View {
             Image(systemName: presentation.stateSymbol)
                 .font(SurgeTypography.sans(18))
                 .foregroundStyle(
-                    WidgetStyle.statusColor(for: presentation.status, scheme: colorScheme, contrast: contrastLevel))
+                    WidgetStyle.statusColor(for: presentation.status, scheme: colorScheme, contrast: contrastLevel)
+                )
                 .accessibilityHidden(true)
             Text(presentation.modelName)
                 .font(WidgetStyle.heroName)
