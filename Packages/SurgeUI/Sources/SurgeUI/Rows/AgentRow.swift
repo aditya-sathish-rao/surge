@@ -101,7 +101,7 @@ public struct AgentRow: View {
                         provider: presentation.provider,
                         harness: resolvedHarnessKind
                     ),
-                    size: 12
+                    size: BrandIcon.defaultSize
                 )
                 Text(presentation.provider.name)
                     .font(SurgeUIFont.rowMeta)
@@ -112,7 +112,7 @@ public struct AgentRow: View {
             Fuse(presentation.fuse)
             HStack(spacing: SurgeSpacing.space1) {
                 if let ratio = presentation.fuse.fillRatio, let level = presentation.fuse.level {
-                    ContextGaugeIcon(ratio: ratio, level: level, size: 12)
+                    ContextGaugeIcon(ratio: ratio, level: level, size: BrandIcon.defaultSize)
                 }
                 Text(presentation.fuse.contextLabel)
                     .font(SurgeUIFont.rowMeta)

@@ -56,7 +56,7 @@ public enum BrandKind: String, Sendable, Equatable, CaseIterable {
     func color(for scheme: ColorScheme) -> Color {
         switch self {
         case .claude:
-            scheme == .light ? Color(red: 0.78, green: 0.39, blue: 0.10) : SurgeColors.caution
+            SurgeColors.caution
         case .deepseek:
             scheme == .light ? SurgeColors.emerald : SurgeColors.green
         case .meta:
@@ -66,7 +66,7 @@ public enum BrandKind: String, Sendable, Equatable, CaseIterable {
         case .openai:
             SurgeColors.emerald
         case .openrouter:
-            scheme == .light ? Color(red: 0.75, green: 0.23, blue: 0.74) : SurgeColors.magenta
+            SurgeColors.magenta
         case .antigravity:
             SurgeColors.violet
         case .other:
@@ -77,11 +77,13 @@ public enum BrandKind: String, Sendable, Equatable, CaseIterable {
 
 /// Crisp custom vector glyph for an AI model or provider brand.
 public struct BrandIcon: View {
+    public static let defaultSize: CGFloat = 12
+
     private let brand: BrandKind
     private let size: CGFloat
     @Environment(\.colorScheme) private var colorScheme
 
-    public init(brand: BrandKind, size: CGFloat = 12) {
+    public init(brand: BrandKind, size: CGFloat = BrandIcon.defaultSize) {
         self.brand = brand
         self.size = size
     }

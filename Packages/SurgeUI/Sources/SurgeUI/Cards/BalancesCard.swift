@@ -239,7 +239,7 @@ public struct BalancesCard: View {
                     .font(SurgeUIFont.balanceCaption)
                     .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: contrastLevel))
                     .monospacedDigit()
-                    .padding(.leading, 12 + SurgeSpacing.space1)
+                    .padding(.leading, BrandIcon.defaultSize + SurgeSpacing.space1)
             }
             if let fraction = presentation.quotaFraction {
                 quotaBar(fraction: fraction, presentation: presentation)
@@ -292,7 +292,7 @@ public struct BalancesCard: View {
         }
         .frame(height: 4)
         .clipShape(Capsule())
-        .padding(.leading, SurgeUIStyle.providerDotSize + SurgeSpacing.space1)
+        .padding(.leading, BrandIcon.defaultSize + SurgeSpacing.space1)
         .accessibilityHidden(true)
     }
 

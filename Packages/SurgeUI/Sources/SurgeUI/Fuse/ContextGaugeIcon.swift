@@ -26,7 +26,7 @@ public struct ContextGaugeIcon: View {
 
         ZStack {
             Circle()
-                .stroke(SurgeColors.tile(for: colorScheme), lineWidth: strokeWidth)
+                .stroke(SurgeUIStyle.fuseTrack(for: colorScheme), lineWidth: strokeWidth)
             Circle()
                 .trim(from: 0, to: clamped)
                 .stroke(
@@ -35,6 +35,7 @@ public struct ContextGaugeIcon: View {
                 )
                 .rotationEffect(.degrees(-90))
         }
+        .padding(strokeWidth / 2)
         .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
@@ -42,13 +43,14 @@ public struct ContextGaugeIcon: View {
     private func arcColor(clampedRatio: Double) -> Color {
         switch level {
         case .normal:
-            clampedRatio <= 0
-                ? SurgeInk.secondary(for: colorScheme, contrast: contrastLevel)
-                : SurgeColors.green
+            if clampedRatio <= 0 {
+                return SurgeInk.secondary(for: colorScheme, contrast: contrastLevel)
+            }
+            return colorScheme == .light ? SurgeColors.emerald : SurgeColors.green
         case .high:
-            SurgeColors.caution
+            return SurgeColors.caution
         case .nearLimit:
-            SurgeColors.alert
+            return SurgeColors.alert
         }
     }
 }
