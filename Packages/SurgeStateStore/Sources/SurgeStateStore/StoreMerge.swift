@@ -121,6 +121,7 @@ extension SurgeStateStore {
     func merge(sessionEnded sessionID: String, at occurredAt: Date) {
         guard let location = agentLocation(forID: sessionID) else { return }
         var agent = location.agent
+        guard agent.phase != .waitingForYou else { return }
         guard occurredAt >= agent.phaseChangedAt else { return }
         agent.phase = .done
         agent.phaseChangedAt = occurredAt

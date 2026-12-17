@@ -93,6 +93,34 @@ struct DerivedStateTests {
         #expect(tree.workspaces.first?.orchestrator.status == .working)
     }
 
+    @Test func waitingForYouSurvivesIdleAndDoneTimeoutsUntilANewTurn() async throws {
+        let clock = TestClock(StoreFixture.referenceDate)
+        let harness = StoreFixture.pipelines(clock: clock)
+        await harness.store.apply(.sessionAppeared(StoreFixture.session(at: 0)))
+        await harness.store.apply(
+            .turnAppended(StoreFixture.turn(output: 50, at: 10, awaitsUser: true))
+        )
+
+        clock.advance(700)
+        await harness.store.refresh()
+        var tree = await harness.store.tree
+        #expect(tree.workspaces.first?.orchestrator.status == .waitingForYou)
+
+        await harness.store.apply(
+            .sessionEnded(sessionID: "session-a", occurredAt: StoreFixture.date(700))
+        )
+        clock.advance(1_300)
+        await harness.store.refresh()
+        tree = await harness.store.tree
+        let workspace = try #require(tree.workspaces.first)
+        #expect(workspace.orchestrator.status == .waitingForYou)
+        #expect(tree.attentionCount == 1)
+
+        await harness.store.apply(.turnAppended(StoreFixture.turn(output: 10, at: 1_900)))
+        tree = await harness.store.tree
+        #expect(tree.workspaces.first?.orchestrator.status == .working)
+    }
+
     // MARK: - Done window
 
     @Test func aDoneAgentStaysForTenMinutesThenExpires() async {

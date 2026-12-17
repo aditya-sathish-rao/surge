@@ -271,6 +271,37 @@ private func makeTailer(
     await tailer.shutdown()
 }
 
+@Test func sessionReappearingAfterEndMarksCountersAsRestarted() async throws {
+    let fixture = try TailerFixture()
+    defer { fixture.remove() }
+    let url = fixture.sessionURL(session: "session-1")
+    let firstTurn = try TranscriptFixtures.turn(TurnFixture(input: 10, output: 2))
+    try fixture.append(firstTurn + "\n", to: url)
+
+    let tailer = makeTailer(fixture)
+    let recorder = EventRecorder(tailer.events())
+    await tailer.refresh()
+    _ = await recorder.wait(forCount: 2)
+
+    fixture.clock.advance(by: TailerDefaults.sessionEndedIdleSeconds + 1)
+    await tailer.refresh()
+    let endedEvents = await recorder.wait(forCount: 3)
+    #expect(ended(in: endedEvents) == ["session-1"])
+
+    let secondTurn = try TranscriptFixtures.turn(
+        TurnFixture(input: 5, output: 1, timestamp: "2026-11-18T10:00:05.000Z")
+    )
+    try fixture.append(secondTurn + "\n", to: url)
+    await tailer.refresh()
+
+    let events = await recorder.wait(forCount: 5)
+    let descriptors = appeared(in: events)
+    #expect(descriptors.count == 2)
+    #expect(descriptors.first?.countsFromStart == true)
+    #expect(descriptors.last?.countsFromStart == false)
+    await tailer.shutdown()
+}
+
 @Test func claudeCodeAwaitsUserReflectsStopReason() async throws {
     let fixture = try TailerFixture()
     defer { fixture.remove() }

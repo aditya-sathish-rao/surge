@@ -49,6 +49,8 @@ public struct DailySpendLedger: Equatable {
 
     private var days: [Date: DayRecord]
     private var agentCosts: [String: AgentCost]
+    private var activeAgents: Set<String>
+    private var seenAgents: Set<String>
     /// The last amount each account reported, so a drop is measured from the balance this ledger
     /// last saw rather than from nothing.
     private var lastBalanceUSD: [String: Double]
@@ -102,6 +104,8 @@ public struct DailySpendLedger: Equatable {
         }
         self.days = days
         self.agentCosts = agentCosts
+        self.activeAgents = []
+        self.seenAgents = []
         self.lastBalanceUSD = lastBalanceUSD
     }
 
@@ -120,16 +124,42 @@ public struct DailySpendLedger: Equatable {
         at now: Date
     ) {
         let day = calendar.startOfDay(for: now)
+        var present: Set<String> = []
         for workspace in workspaces {
             for agent in [workspace.orchestrator] + workspace.workers {
-                let previous = agentCosts[agent.id]?.costUSD ?? 0
-                let increase = max(agent.estimatedCostUSD - previous, 0)
+                present.insert(agent.id)
+                let previous = agentCosts[agent.id]
+                let currentCost = max(agent.estimatedCostUSD, 0)
+                let wasActive = activeAgents.contains(agent.id)
+                let returnedAfterAbsence = seenAgents.contains(agent.id) && !wasActive
+                let resetsCounters = agent.countsFromStart == false || returnedAfterAbsence
+                let increase: Double
+                if let previous {
+                    if resetsCounters, !wasActive || currentCost < previous.costUSD {
+                        increase = currentCost
+                    } else if resetsCounters {
+                        increase = currentCost - previous.costUSD
+                    } else {
+                        increase = max(currentCost - previous.costUSD, 0)
+                    }
+                } else {
+                    increase = currentCost
+                }
                 if increase > 0 {
                     book(increase, for: agent, on: day)
                 }
-                agentCosts[agent.id] = AgentCost(costUSD: agent.estimatedCostUSD, lastSeenAt: now)
+                if let previous, !resetsCounters {
+                    agentCosts[agent.id] = AgentCost(
+                        costUSD: max(previous.costUSD, currentCost),
+                        lastSeenAt: now
+                    )
+                } else {
+                    agentCosts[agent.id] = AgentCost(costUSD: currentCost, lastSeenAt: now)
+                }
             }
         }
+        activeAgents = present
+        seenAgents.formUnion(present)
         observe(balances, on: day)
         prune(before: calendar.date(byAdding: .day, value: -Self.retentionDays, to: day))
     }

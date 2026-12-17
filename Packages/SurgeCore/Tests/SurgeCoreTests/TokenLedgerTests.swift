@@ -146,6 +146,26 @@ struct TokenLedgerTests {
         #expect(ledger.dayTokens(at: now).total == 500)
     }
 
+    @Test func sessionDroppedAndRecreatedBooksItsNewTurns() {
+        var ledger = DailyTokenLedger(calendar: calendar)
+        ledger.record(workspaces: [workspace([agent("session-1", input: 5_000)])], at: now)
+        ledger.record(workspaces: [], at: now)
+        ledger.record(workspaces: [workspace([agent("session-1", input: 800)])], at: now)
+
+        #expect(ledger.summary(at: now).today == 5_800)
+    }
+
+    @Test func sessionResetSignalBooksNewTurnsWithoutObservedDrop() {
+        var ledger = DailyTokenLedger(calendar: calendar)
+        ledger.record(workspaces: [workspace([agent("session-1", input: 5_000)])], at: now)
+        ledger.record(
+            workspaces: [workspace([agent("session-1", input: 800, countsFromStart: false)])],
+            at: now
+        )
+
+        #expect(ledger.summary(at: now).today == 5_800)
+    }
+
     @Test func persistenceRoundTripDoesNotDoubleCountOnRelaunch() throws {
         let tempDir = FileManager.default.temporaryDirectory
             .appending(path: "surge-token-ledger-\(UUID().uuidString)", directoryHint: .isDirectory)

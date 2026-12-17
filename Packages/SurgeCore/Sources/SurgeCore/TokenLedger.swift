@@ -33,6 +33,7 @@ public struct DailyTokenLedger: Codable, Sendable, Equatable {
     private var days: [Date: DayTokens]
     private var agentTokens: [String: AgentTokens]
     private var activeAgents: Set<String>
+    private var seenAgents: Set<String>
     private var calendar: Calendar
 
     private enum CodingKeys: String, CodingKey {
@@ -44,6 +45,7 @@ public struct DailyTokenLedger: Codable, Sendable, Equatable {
         days = [:]
         agentTokens = [:]
         activeAgents = []
+        seenAgents = []
         self.calendar = calendar
     }
 
@@ -52,6 +54,7 @@ public struct DailyTokenLedger: Codable, Sendable, Equatable {
         days = try container.decodeIfPresent([Date: DayTokens].self, forKey: .days) ?? [:]
         agentTokens = try container.decodeIfPresent([String: AgentTokens].self, forKey: .agentTokens) ?? [:]
         activeAgents = []
+        seenAgents = []
         calendar = .current
     }
 
@@ -74,30 +77,30 @@ public struct DailyTokenLedger: Codable, Sendable, Equatable {
                     cacheHit: max(agent.cacheHitTokens, 0)
                 )
                 let previous = agentTokens[agent.id]
-                let isFirstObservation = activeAgents.contains(agent.id) == false
+                let wasActive = activeAgents.contains(agent.id)
+                let returnedAfterAbsence = seenAgents.contains(agent.id) && !wasActive
+                let resetsCounters = agent.countsFromStart == false || returnedAfterAbsence
                 let inputIncrease: Int
                 let outputIncrease: Int
                 let cacheHitIncrease: Int
                 if let previous {
-                    if isFirstObservation && agent.countsFromStart == false {
-                        inputIncrease = current.input
-                        outputIncrease = current.output
-                        cacheHitIncrease = current.cacheHit
-                    } else if agent.countsFromStart {
-                        inputIncrease = max(current.input - previous.input, 0)
-                        outputIncrease = max(current.output - previous.output, 0)
-                        cacheHitIncrease = max(current.cacheHit - previous.cacheHit, 0)
-                    } else if current.input < previous.input
-                        || current.output < previous.output
-                        || current.cacheHit < previous.cacheHit
+                    if resetsCounters,
+                        !wasActive
+                            || current.input < previous.input
+                            || current.output < previous.output
+                            || current.cacheHit < previous.cacheHit
                     {
                         inputIncrease = current.input
                         outputIncrease = current.output
                         cacheHitIncrease = current.cacheHit
-                    } else {
+                    } else if resetsCounters {
                         inputIncrease = current.input - previous.input
                         outputIncrease = current.output - previous.output
                         cacheHitIncrease = current.cacheHit - previous.cacheHit
+                    } else {
+                        inputIncrease = max(current.input - previous.input, 0)
+                        outputIncrease = max(current.output - previous.output, 0)
+                        cacheHitIncrease = max(current.cacheHit - previous.cacheHit, 0)
                     }
                 } else {
                     inputIncrease = current.input
@@ -113,7 +116,7 @@ public struct DailyTokenLedger: Codable, Sendable, Equatable {
                     days[day] = record
                 }
 
-                if let previous, agent.countsFromStart {
+                if let previous, !resetsCounters {
                     agentTokens[agent.id] = AgentTokens(
                         input: max(previous.input, current.input),
                         output: max(previous.output, current.output),
@@ -131,6 +134,7 @@ public struct DailyTokenLedger: Codable, Sendable, Equatable {
             }
         }
         activeAgents = present
+        seenAgents.formUnion(present)
         prune(before: calendar.date(byAdding: .day, value: -Self.retentionDays, to: day))
     }
 

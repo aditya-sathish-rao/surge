@@ -21,7 +21,7 @@ Decisions already made by the user. Do not reopen them:
 - `docs/surge-design-system.html` (v0.2) is the only design reference. There is no other version.
 - The menu bar shows one compact template glyph (`exclamationmark.triangle.fill` when any agent needs the user, otherwise `bolt.fill`); the PRD's short text readout (for example "1 Orch, 2 Workers, $1.42") is its accessibility label.
 - Surge is read-only. No Nudge Agent button, no action on any agent, no budget, no overall balance, no Claude plan gauges.
-- One widget, "Surge", in Small, Medium and Large. Cards are dark in both appearances.
+- One widget, "Surge", in Small, Medium and Large. Its cards adapt to Light and Dark appearances.
 - Beausite Classic needs a licence, so the app and the widget ship Geist. The family names come from the design tokens in `SurgeCore`, and `README.md` points at those tokens rather than restating them.
 - Development is local and unsigned until the MVP. The App Group, Developer ID and notarization wait until then. For local runs the snapshot goes to `~/Library/Application Support/Surge/snapshot.json` behind one location type, and the user must confirm that approach before it is built.
 - Use `make run`, `make test` and `make lint`. Run `make project` after changing `project.yml`.

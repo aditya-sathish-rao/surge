@@ -260,6 +260,9 @@ public actor TranscriptTailer: SessionTailing {
         state.lastModelName = turn.model
         // A session that went quiet and then wrote again is a new appearance for the state store.
         if !state.appeared || state.ended {
+            if state.ended {
+                state.countsFromStart = false
+            }
             state.appeared = true
             state.ended = false
             publishAppearance(of: state, modelName: turn.model, at: occurredAt)

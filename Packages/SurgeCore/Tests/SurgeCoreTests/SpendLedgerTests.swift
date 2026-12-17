@@ -22,7 +22,8 @@ struct SpendLedgerTests {
         cost: Double,
         source: CostSource?,
         account: String? = "deepseek",
-        harness: HarnessIdentity? = nil
+        harness: HarnessIdentity? = nil,
+        countsFromStart: Bool = true
     ) -> AgentNode {
         AgentNode(
             id: id,
@@ -33,7 +34,8 @@ struct SpendLedgerTests {
             costSource: source,
             lastTokenAt: now,
             harness: harness,
-            billingAccount: account.flatMap { id in BillingAccount.standard.first { $0.id == id } }
+            billingAccount: account.flatMap { id in BillingAccount.standard.first { $0.id == id } },
+            countsFromStart: countsFromStart
         )
     }
 
@@ -252,6 +254,72 @@ struct SpendLedgerTests {
 
         // "Other" is the family slot for a provider nobody named, and it is still not a harness name.
         #expect(ledger.todayPoint(at: now).spendByProvider == ["other": 0.02])
+    }
+
+    @Test func resumedAgentStartingAtEOFBooksItsNewCost() {
+        let seeded = agent("session-1", provider: "deepseek", cost: 0.50, source: .estimated)
+        let seed = SurgeSnapshot(
+            generatedAt: now.addingTimeInterval(-600),
+            workspaces: [workspace([seeded])],
+            balances: [],
+            dailySpend: []
+        )
+        var ledger = DailySpendLedger(seed: seed, calendar: calendar)
+        let resumed = agent(
+            "session-1",
+            provider: "deepseek",
+            cost: 0.05,
+            source: .estimated,
+            countsFromStart: false
+        )
+
+        ledger.record(workspaces: [workspace([resumed])], at: now)
+
+        #expect(abs(ledger.todayTotal(at: now) - 0.05) < delta)
+    }
+
+    @Test func replayedAgentHoldsSeededCostBaselineUntilNewSpendExceedsIt() {
+        let seeded = agent("session-1", provider: "deepseek", cost: 0.50, source: .estimated)
+        let seed = SurgeSnapshot(
+            generatedAt: now.addingTimeInterval(-600),
+            workspaces: [workspace([seeded])],
+            balances: [],
+            dailySpend: []
+        )
+        var ledger = DailySpendLedger(seed: seed, calendar: calendar)
+
+        ledger.record(
+            workspaces: [workspace([agent("session-1", provider: "deepseek", cost: 0.10, source: .estimated)])],
+            at: now
+        )
+        #expect(ledger.todayTotal(at: now) == 0)
+
+        ledger.record(
+            workspaces: [workspace([agent("session-1", provider: "deepseek", cost: 0.50, source: .estimated)])],
+            at: now
+        )
+        #expect(ledger.todayTotal(at: now) == 0)
+
+        ledger.record(
+            workspaces: [workspace([agent("session-1", provider: "deepseek", cost: 0.60, source: .estimated)])],
+            at: now
+        )
+        #expect(abs(ledger.todayTotal(at: now) - 0.10) < delta)
+    }
+
+    @Test func spendAfterDisplayPurgeAndRecreateIsBooked() {
+        var ledger = DailySpendLedger(calendar: calendar)
+        ledger.record(
+            workspaces: [workspace([agent("session-1", provider: "deepseek", cost: 0.50, source: .estimated)])],
+            at: now
+        )
+        ledger.record(workspaces: [], at: now)
+        ledger.record(
+            workspaces: [workspace([agent("session-1", provider: "deepseek", cost: 0.05, source: .estimated)])],
+            at: now
+        )
+
+        #expect(abs(ledger.todayTotal(at: now) - 0.55) < delta)
     }
 
     @Test func aLedgerKeepsOnlyTheRetentionWindow() {
