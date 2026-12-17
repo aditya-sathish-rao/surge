@@ -42,6 +42,7 @@ public enum TokenCountFormat {
 /// Token totals by agent: input, output and cache hit counts for every session on screen.
 public struct TokenTotalsList: View {
     private let totals: [AgentTokenTotals]
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
     @Environment(\.surgeAppearance) private var appearance
 
@@ -71,7 +72,7 @@ public struct TokenTotalsList: View {
             ForEach(columns, id: \.self) { column in
                 Text(column)
                     .font(SurgeUIFont.sectionLabel)
-                    .foregroundStyle(SurgeInk.tertiary(contrastLevel))
+                    .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: contrastLevel))
                     .frame(width: SurgeUIStyle.tokenColumnWidth, alignment: .trailing)
             }
         }
@@ -84,7 +85,7 @@ public struct TokenTotalsList: View {
                 ProviderDot(provider: total.provider)
                 Text(total.modelName)
                     .font(SurgeUIFont.rowName)
-                    .foregroundStyle(SurgeInk.primary())
+                    .foregroundStyle(SurgeInk.primary(for: colorScheme))
                     .lineLimit(1)
             }
             .padding(.leading, total.isSubAgent ? SurgeUIStyle.subAgentIndent : 0)
@@ -100,7 +101,7 @@ public struct TokenTotalsList: View {
     private func count(_ value: Int) -> some View {
         Text(TokenCountFormat.text(value))
             .font(SurgeUIFont.rowMeta)
-            .foregroundStyle(SurgeInk.secondary(contrastLevel))
+            .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
             .monospacedDigit()
             .frame(width: SurgeUIStyle.tokenColumnWidth, alignment: .trailing)
     }

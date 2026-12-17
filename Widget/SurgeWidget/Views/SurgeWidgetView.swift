@@ -3,11 +3,12 @@ import SurgeUI
 import SwiftUI
 import WidgetKit
 
-/// The widget body: one size, one layout, one click target. Cards stay dark in both appearances,
-/// so the background is the card token inside `ContainerRelativeShape` (PRD 7.3, design system).
+/// The widget body: one size, one layout, one click target. Adapts to Light and Dark appearances
+/// via `SurgeColors.card(for:)` inside `ContainerRelativeShape`.
 struct SurgeWidgetView: View {
     let entry: SurgeEntry
     @Environment(\.widgetFamily) private var family
+    @Environment(\.colorScheme) private var colorScheme
 
     private var layout: WidgetLayout {
         switch family {
@@ -21,7 +22,7 @@ struct SurgeWidgetView: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .containerBackground(for: .widget) {
-                ContainerRelativeShape().fill(SurgeColors.card)
+                ContainerRelativeShape().fill(SurgeColors.card(for: colorScheme))
             }
             .widgetURL(panelURL)
     }

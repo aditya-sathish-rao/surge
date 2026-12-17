@@ -39,6 +39,8 @@ private struct PreviewRows: View {
 }
 
 private struct PreviewFuseStates: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
         SurgeCard {
             VStack(alignment: .leading, spacing: SurgeSpacing.section) {
@@ -47,12 +49,12 @@ private struct PreviewFuseStates: View {
                     VStack(alignment: .leading, spacing: SurgeSpacing.space1) {
                         Text(name)
                             .font(SurgeUIFont.sectionLabel)
-                            .foregroundStyle(SurgeInk.tertiary())
+                            .foregroundStyle(SurgeInk.tertiary(for: colorScheme))
                         HStack(spacing: SurgeSpacing.space2) {
                             Fuse(presentation)
                             Text(presentation.label)
                                 .font(SurgeUIFont.rowMeta)
-                                .foregroundStyle(SurgeInk.secondary())
+                                .foregroundStyle(SurgeInk.secondary(for: colorScheme))
                                 .monospacedDigit()
                         }
                         Fuse(presentation, size: .hero)

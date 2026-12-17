@@ -58,6 +58,7 @@ public struct WorkspaceChip: Identifiable, Sendable, Equatable {
 public struct WorkspaceChips: View {
     private let chips: [WorkspaceChip]
     @Binding private var selection: WorkspaceFilter
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
     @Environment(\.surgeAppearance) private var appearance
 
@@ -85,17 +86,27 @@ public struct WorkspaceChips: View {
         } label: {
             HStack(spacing: SurgeSpacing.space1) {
                 Text(chip.title)
-                    .foregroundStyle(isSelected ? SurgeColors.card : SurgeInk.secondary(contrastLevel))
+                    .foregroundStyle(
+                        isSelected
+                            ? SurgeColors.card(for: colorScheme)
+                            : SurgeInk.secondary(for: colorScheme, contrast: contrastLevel)
+                    )
                 Text("\(chip.agentCount)")
                     .monospacedDigit()
-                    .foregroundStyle(isSelected ? SurgeColors.card : SurgeInk.tertiary(contrastLevel))
+                    .foregroundStyle(
+                        isSelected
+                            ? SurgeColors.card(for: colorScheme)
+                            : SurgeInk.tertiary(for: colorScheme, contrast: contrastLevel)
+                    )
             }
             .font(SurgeUIFont.chipLabel)
             .lineLimit(1)
             .padding(.horizontal, SurgeUIStyle.chipHorizontalPadding)
             .frame(height: SurgeSize.chipHeight)
             .background(
-                isSelected ? SurgeInk.primary() : SurgeInk.primary().opacity(SurgeUIStyle.controlFillOpacity),
+                isSelected
+                    ? SurgeInk.primary(for: colorScheme)
+                    : SurgeInk.primary(for: colorScheme).opacity(SurgeUIStyle.controlFillOpacity),
                 in: Capsule()
             )
             .contentShape(Capsule())

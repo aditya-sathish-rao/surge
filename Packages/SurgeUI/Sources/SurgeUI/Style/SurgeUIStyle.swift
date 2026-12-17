@@ -16,10 +16,14 @@ enum SurgeUIStyle {
         SurgeThresholds.contextNearLimitRatio,
     ]
 
-    /// White at 14 percent, the Fuse track from the design system.
-    static var fuseTrack: Color { SurgeInk.primary().opacity(0.14) }
+    /// Primary ink at 14 percent, the Fuse track from the design system.
+    static func fuseTrack(for scheme: ColorScheme) -> Color {
+        SurgeInk.primary(for: scheme).opacity(0.14)
+    }
     /// The notches are cut in the card colour.
-    static var notch: Color { SurgeColors.card }
+    static func notch(for scheme: ColorScheme) -> Color {
+        SurgeColors.card(for: scheme)
+    }
     /// White at 16 percent behind a row that needs you is the design's status tint.
     static let rowTintOpacity: Double = 0.16
 
@@ -90,19 +94,19 @@ enum SurgeUIFont {
 
 /// The single place a status hue reaches a view.
 enum SurgeUIStatusStyle {
-    /// Waiting for you owns orange, stalled owns coral, and a healthy agent is drawn in white.
-    static func color(for status: AgentStatus, contrast: ColorSchemeContrast) -> Color {
+    /// Waiting for you owns orange, stalled owns coral, and a healthy agent uses primary ink.
+    static func color(for status: AgentStatus, scheme: ColorScheme, contrast: ColorSchemeContrast) -> Color {
         switch status {
         case .waitingForYou:
             SurgeColors.caution
         case .stalled:
             SurgeColors.alert
         case .compacting, .done, .noSignal:
-            SurgeInk.secondary(contrast)
+            SurgeInk.secondary(for: scheme, contrast: contrast)
         case .idle:
-            SurgeInk.tertiary(contrast)
+            SurgeInk.tertiary(for: scheme, contrast: contrast)
         case .working:
-            SurgeInk.primary()
+            SurgeInk.primary(for: scheme)
         }
     }
 

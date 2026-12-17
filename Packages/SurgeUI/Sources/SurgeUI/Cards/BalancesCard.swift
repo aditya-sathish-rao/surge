@@ -128,6 +128,18 @@ public struct BalancePresentation: Sendable, Equatable {
         case .normal, nil: nil
         }
     }
+
+    /// Section title for a balances card: "Plans" when every row is a subscription window,
+    /// "Plans & balances" when mixed, and "Account balances" when none are.
+    public static func sectionTitle(for balances: [AccountBalance]) -> String {
+        let hasPlans = balances.contains { $0.quotaWindow != nil }
+        let hasAccounts = balances.contains { $0.quotaWindow == nil }
+        switch (hasPlans, hasAccounts) {
+        case (true, true): return "Plans & balances"
+        case (true, false): return "Plans"
+        case (false, _): return "Account balances"
+        }
+    }
 }
 
 /// The freshness caption under the balances. Only one clock matters, the wallet poll.
@@ -142,10 +154,12 @@ public enum BalanceFreshness {
     }
 }
 
-/// One row per provider account, with a monospace caption saying how fresh the data is.
+/// One row per provider account or subscription plan, with a monospace caption saying how fresh
+/// the data is. Renders nothing when `balances` is empty.
 public struct BalancesCard: View {
     private let balances: [AccountBalance]
     private let now: Date
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
     @Environment(\.surgeAppearance) private var appearance
 
@@ -157,59 +171,93 @@ public struct BalancesCard: View {
     }
 
     public var body: some View {
-        SurgeCard {
-            VStack(alignment: .leading, spacing: SurgeSpacing.space2) {
-                SurgeSectionLabel("Account balances")
-                ForEach(balances) { balance in
-                    row(BalancePresentation(balance: balance, now: now))
+        if !balances.isEmpty {
+            SurgeCard {
+                VStack(alignment: .leading, spacing: SurgeSpacing.space2) {
+                    SurgeSectionLabel(BalancePresentation.sectionTitle(for: balances))
+                    ForEach(balances) { balance in
+                        row(BalancePresentation(balance: balance, now: now))
+                    }
+                    caption
                 }
-                caption
             }
         }
     }
 
     private func row(_ presentation: BalancePresentation) -> some View {
-        HStack(spacing: SurgeSpacing.space1) {
-            ProviderDot(provider: presentation.provider)
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: SurgeSpacing.space1) {
-                    Text(presentation.providerName)
-                        .font(SurgeUIFont.balanceName)
-                        .foregroundStyle(SurgeInk.primary())
-                    if let qualifier = presentation.qualifier {
-                        Text(qualifier)
-                            .font(SurgeUIFont.balanceQualifier)
-                            .foregroundStyle(presentation.qualifierColor ?? SurgeInk.secondary(contrastLevel))
-                    }
-                }
-                if let reasonText = presentation.reasonText {
-                    Text(reasonText)
-                        .font(SurgeUIFont.balanceReason)
-                        .foregroundStyle(SurgeInk.secondary(contrastLevel))
-                }
-                if let quotaText = presentation.quotaText {
-                    Text(quotaText)
-                        .font(SurgeUIFont.balanceReason)
-                        .foregroundStyle(SurgeInk.secondary(contrastLevel))
+        VStack(alignment: .leading, spacing: SurgeSpacing.space1) {
+            HStack(spacing: SurgeSpacing.space1) {
+                ProviderDot(provider: presentation.provider)
+                rowDetails(presentation)
+                Spacer(minLength: SurgeSpacing.space2)
+                if let usageText = presentation.usageText {
+                    Text(usageText)
+                        .font(SurgeUIFont.balanceCaption)
+                        .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: contrastLevel))
                         .monospacedDigit()
                 }
-            }
-            Spacer(minLength: SurgeSpacing.space2)
-            if let usageText = presentation.usageText {
-                Text(usageText)
-                    .font(SurgeUIFont.balanceCaption)
-                    .foregroundStyle(SurgeInk.tertiary(contrastLevel))
+                Text(presentation.amountText)
+                    .font(SurgeUIFont.balanceAmount)
+                    .foregroundStyle(
+                        presentation.isUnavailable
+                            ? SurgeInk.secondary(for: colorScheme, contrast: contrastLevel)
+                            : SurgeInk.primary(for: colorScheme)
+                    )
                     .monospacedDigit()
             }
-            Text(presentation.amountText)
-                .font(SurgeUIFont.balanceAmount)
-                .foregroundStyle(
-                    presentation.isUnavailable ? SurgeInk.secondary(contrastLevel) : SurgeInk.primary()
-                )
-                .monospacedDigit()
+            if let fraction = presentation.quotaFraction {
+                quotaBar(fraction: fraction, presentation: presentation)
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(presentation.accessibilityLabel)
+    }
+
+    private func rowDetails(_ presentation: BalancePresentation) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: SurgeSpacing.space1) {
+                Text(presentation.providerName)
+                    .font(SurgeUIFont.balanceName)
+                    .foregroundStyle(SurgeInk.primary(for: colorScheme))
+                if let qualifier = presentation.qualifier {
+                    Text(qualifier)
+                        .font(SurgeUIFont.balanceQualifier)
+                        .foregroundStyle(
+                            presentation.qualifierColor
+                                ?? SurgeInk.secondary(for: colorScheme, contrast: contrastLevel)
+                        )
+                }
+            }
+            if let reasonText = presentation.reasonText {
+                Text(reasonText)
+                    .font(SurgeUIFont.balanceReason)
+                    .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
+            }
+            if let quotaText = presentation.quotaText {
+                Text(quotaText)
+                    .font(SurgeUIFont.balanceReason)
+                    .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
+                    .monospacedDigit()
+            }
+        }
+    }
+
+    private func quotaBar(fraction: Double, presentation: BalancePresentation) -> some View {
+        let clamped = min(max(fraction, 0), 1)
+        let fillColor = presentation.qualifierColor ?? presentation.provider.color
+        return GeometryReader { proxy in
+            let width = max(proxy.size.width, 0)
+            ZStack(alignment: .leading) {
+                Capsule().fill(SurgeColors.tile(for: colorScheme))
+                Capsule()
+                    .fill(fillColor)
+                    .frame(width: width * clamped)
+            }
+        }
+        .frame(height: 4)
+        .clipShape(Capsule())
+        .padding(.leading, SurgeUIStyle.providerDotSize + SurgeSpacing.space1)
+        .accessibilityHidden(true)
     }
 
     @ViewBuilder
@@ -217,7 +265,7 @@ public struct BalancesCard: View {
         if !balances.isEmpty {
             Text(BalanceFreshness.caption(lastPolledAt: BalanceFreshness.lastPolledAt(in: balances), now: now))
                 .font(SurgeUIFont.balanceCaption)
-                .foregroundStyle(SurgeInk.tertiary(contrastLevel))
+                .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: contrastLevel))
         }
     }
 }

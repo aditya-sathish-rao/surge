@@ -26,6 +26,7 @@ public struct DailySpendChart: View {
     private let isWidget: Bool
     /// How today's amount was obtained. The chart never prints a number without it.
     private let source: CostSource
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
     @Environment(\.surgeAppearance) private var appearance
 
@@ -48,7 +49,7 @@ public struct DailySpendChart: View {
             SurgeSectionLabel(range.title, isWidget: isWidget)
             Text(todayHeadline)
                 .font(isWidget ? SurgeUIFont.chartHeadlineCompact : SurgeUIFont.chartHeadline)
-                .foregroundStyle(SurgeInk.primary())
+                .foregroundStyle(SurgeInk.primary(for: colorScheme))
                 .monospacedDigit()
             chart
         }
@@ -93,18 +94,22 @@ public struct DailySpendChart: View {
         .chartYScale(domain: 0...max(1, (visibleDays.map(\.totalUSD).max() ?? 0) * 1.15))
         .chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) {
-                AxisGridLine().foregroundStyle(SurgeInk.primary().opacity(SurgeUIStyle.chartGridOpacity))
+                AxisGridLine().foregroundStyle(
+                    SurgeInk.primary(for: colorScheme).opacity(SurgeUIStyle.chartGridOpacity)
+                )
                 AxisValueLabel()
                     .font(isWidget ? SurgeUIFont.chartAxisWidget : SurgeUIFont.chartAxis)
-                    .foregroundStyle(SurgeInk.tertiary(contrastLevel))
+                    .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: contrastLevel))
             }
         }
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 3)) {
-                AxisTick().foregroundStyle(SurgeInk.primary().opacity(SurgeUIStyle.chartTickOpacity))
+                AxisTick().foregroundStyle(
+                    SurgeInk.primary(for: colorScheme).opacity(SurgeUIStyle.chartTickOpacity)
+                )
                 AxisValueLabel(format: .dateTime.month(.abbreviated).day())
                     .font(isWidget ? SurgeUIFont.chartAxisWidget : SurgeUIFont.chartAxis)
-                    .foregroundStyle(SurgeInk.tertiary(contrastLevel))
+                    .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: contrastLevel))
             }
         }
         .frame(height: SurgeUIStyle.spendChartHeight)

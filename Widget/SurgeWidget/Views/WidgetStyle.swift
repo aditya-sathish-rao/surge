@@ -27,19 +27,19 @@ enum WidgetStyle {
     static let skeletonOpacity: Double = 0.12
     static let maxLargeRows = 5
 
-    /// Waiting for you owns orange, stalled owns coral, a healthy agent is drawn in white.
-    static func statusColor(for status: AgentStatus, contrast: ColorSchemeContrast) -> Color {
+    /// Waiting for you owns orange, stalled owns coral, a healthy agent uses primary ink.
+    static func statusColor(for status: AgentStatus, scheme: ColorScheme, contrast: ColorSchemeContrast) -> Color {
         switch status {
         case .waitingForYou:
             SurgeColors.caution
         case .stalled:
             SurgeColors.alert
         case .working:
-            SurgeInk.primary()
+            SurgeInk.primary(for: scheme)
         case .compacting, .done, .noSignal:
-            SurgeInk.secondary(contrast)
+            SurgeInk.secondary(for: scheme, contrast: contrast)
         case .idle:
-            SurgeInk.tertiary(contrast)
+            SurgeInk.tertiary(for: scheme, contrast: contrast)
         }
     }
 
@@ -51,7 +51,9 @@ enum WidgetStyle {
         return hasStalled ? SurgeColors.alert : SurgeColors.caution
     }
 
-    static var skeletonFill: Color { SurgeInk.primary().opacity(skeletonOpacity) }
+    static func skeletonFill(for scheme: ColorScheme) -> Color {
+        SurgeInk.primary(for: scheme).opacity(skeletonOpacity)
+    }
 
     static func contrast(_ appearance: SurgeAppearance?, system: ColorSchemeContrast) -> ColorSchemeContrast {
         appearance?.contrast ?? system

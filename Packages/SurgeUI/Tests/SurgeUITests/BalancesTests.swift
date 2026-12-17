@@ -236,4 +236,21 @@ struct BalancesTests {
                 == "// updated 0s ago"
         )
     }
+
+    @Test func sectionTitleAdaptsToPlansAndAccounts() {
+        let now = UITestFixtures.now
+        let account = AccountBalance(provider: "deepseek", amountUSD: 12.40, lastPolledAt: now)
+        let window = QuotaWindow(preset: .claudeMax5x, style: .reset, interval: 5 * 3600, limitUSD: 20)
+        let plan = AccountBalance(
+            provider: "anthropic",
+            amountUSD: nil,
+            lastPolledAt: now,
+            quotaWindow: QuotaWindowState(window: window, startedAt: now)
+        )
+
+        #expect(BalancePresentation.sectionTitle(for: []) == "Account balances")
+        #expect(BalancePresentation.sectionTitle(for: [account]) == "Account balances")
+        #expect(BalancePresentation.sectionTitle(for: [plan]) == "Plans")
+        #expect(BalancePresentation.sectionTitle(for: [plan, account]) == "Plans & balances")
+    }
 }

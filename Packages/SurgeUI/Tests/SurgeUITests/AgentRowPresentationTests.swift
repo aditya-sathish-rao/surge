@@ -173,4 +173,17 @@ struct AgentRowPresentationTests {
         #expect(presentation.modelName == "Claude Sonnet")
         #expect(presentation.fuse.label == "51%")
     }
+
+    @Test func harnessNameIsSurfacedAndSpoken() {
+        var agent = UITestFixtures.agent()
+        agent.harness = HarnessIdentity(kind: .claudeCode, sessionID: "sess-1", transport: .jsonl)
+        let presentation = AgentRowPresentation(
+            agent: agent,
+            workspaceName: "surge-widget",
+            now: UITestFixtures.now
+        )
+
+        #expect(presentation.harnessText == "Claude Code")
+        #expect(presentation.accessibilityLabel.contains(", via Claude Code."))
+    }
 }
