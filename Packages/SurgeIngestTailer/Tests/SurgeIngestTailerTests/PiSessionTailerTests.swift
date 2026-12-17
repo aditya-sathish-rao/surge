@@ -269,7 +269,7 @@ let piSession = "pi-session"
                 )
             ),
             // Not in the pricing table and no cost object: the cost is unavailable, never zero.
-            PiSessionFixtures.turn(PiTurnFixture(model: "gpt-5", input: 10, output: 2)),
+            PiSessionFixtures.turn(PiTurnFixture(model: "unpriced-model", input: 10, output: 2)),
         ].joined(separator: "\n") + "\n",
         to: url
     )

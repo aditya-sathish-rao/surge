@@ -6,7 +6,7 @@ struct PricingTests {
     @Test func bundledTableDecodesTheKnownModels() throws {
         let table = try SurgeFixtures.pricingTable()
 
-        #expect(table.models.count == 4)
+        #expect(table.models.count == 28)
         #expect(table.contextWindow(forModel: "claude-sonnet") == 200_000)
         #expect(table.contextWindow(forModel: "claude-sonnet-5-5") == 200_000)
         // DeepSeek's own model list reports 1,048,576 for both current models. The bundled file
@@ -106,5 +106,23 @@ struct PricingTests {
         let decoded = try PricingTable.decode(from: data)
 
         #expect(decoded == table)
+    }
+
+    @Test func bundledTableIncludesCurrentAnthropicOpenAIAndGoogleModels() throws {
+        let table = try SurgeFixtures.pricingTable()
+
+        #expect(table.contextWindow(forModel: "claude-opus-4-6") == 200_000)
+        #expect(table.contextWindow(forModel: "claude-sonnet-4-6") == 200_000)
+        #expect(table.contextWindow(forModel: "claude-haiku-4-5") == 200_000)
+        #expect(table.contextWindow(forModel: "gpt-5") == 400_000)
+        #expect(table.contextWindow(forModel: "gpt-5-codex") == 400_000)
+        #expect(table.contextWindow(forModel: "gpt-4.1") == 1_047_576)
+        #expect(table.contextWindow(forModel: "gpt-4o") == 128_000)
+        #expect(table.stallThresholdSeconds(forModel: "o3") == 300)
+        #expect(table.contextWindow(forModel: "gemini-4-hydrogen-medium") == 1_048_576)
+        #expect(table.contextWindow(forModel: "gemini-4-neon-medium") == 1_048_576)
+        #expect(table.contextWindow(forModel: "gemini-4-carbon-medium") == 1_048_576)
+        #expect(table.contextWindow(forModel: "gemini-2.5-pro") == 1_048_576)
+        #expect(table.contextWindow(forModel: "gemini-2.5-flash") == 1_048_576)
     }
 }

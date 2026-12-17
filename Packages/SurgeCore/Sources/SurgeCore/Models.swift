@@ -191,6 +191,8 @@ public enum Provider: String, CaseIterable, Codable, Sendable {
     case anthropic
     case deepseek
     case openrouter
+    case openai
+    case google
     case other
 
     public init?(providerID: String) {
@@ -198,6 +200,8 @@ public enum Provider: String, CaseIterable, Codable, Sendable {
         case "anthropic": self = .anthropic
         case "deepseek": self = .deepseek
         case "openrouter": self = .openrouter
+        case "openai": self = .openai
+        case "google": self = .google
         case "other": self = .other
         default: return nil
         }
@@ -208,6 +212,8 @@ public enum Provider: String, CaseIterable, Codable, Sendable {
         case .anthropic: "Anthropic"
         case .deepseek: "DeepSeek"
         case .openrouter: "OpenRouter"
+        case .openai: "OpenAI"
+        case .google: "Google"
         case .other: "Other"
         }
     }

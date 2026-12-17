@@ -13,6 +13,62 @@
     "cacheReadPerMillion": 0.10,
     "stallThresholdSeconds": 120
   },
+  "claude-opus-4-6": {
+    "contextWindow": 200000,
+    "inputPerMillion": 15.00,
+    "outputPerMillion": 75.00,
+    "cacheReadPerMillion": 1.50,
+    "stallThresholdSeconds": 120
+  },
+  "claude-sonnet-4-6": {
+    "contextWindow": 200000,
+    "inputPerMillion": 3.00,
+    "outputPerMillion": 15.00,
+    "cacheReadPerMillion": 0.30,
+    "stallThresholdSeconds": 120
+  },
+  "claude-haiku-4-5": {
+    "contextWindow": 200000,
+    "inputPerMillion": 1.00,
+    "outputPerMillion": 5.00,
+    "cacheReadPerMillion": 0.10,
+    "stallThresholdSeconds": 120
+  },
+  "claude-opus-4-5": {
+    "contextWindow": 200000,
+    "inputPerMillion": 15.00,
+    "outputPerMillion": 75.00,
+    "cacheReadPerMillion": 1.50,
+    "stallThresholdSeconds": 120
+  },
+  "claude-sonnet-4-5": {
+    "contextWindow": 200000,
+    "inputPerMillion": 3.00,
+    "outputPerMillion": 15.00,
+    "cacheReadPerMillion": 0.30,
+    "stallThresholdSeconds": 120
+  },
+  "claude-3-7-sonnet": {
+    "contextWindow": 200000,
+    "inputPerMillion": 3.00,
+    "outputPerMillion": 15.00,
+    "cacheReadPerMillion": 0.30,
+    "stallThresholdSeconds": 120
+  },
+  "claude-3-5-sonnet": {
+    "contextWindow": 200000,
+    "inputPerMillion": 3.00,
+    "outputPerMillion": 15.00,
+    "cacheReadPerMillion": 0.30,
+    "stallThresholdSeconds": 120
+  },
+  "claude-3-5-haiku": {
+    "contextWindow": 200000,
+    "inputPerMillion": 0.80,
+    "outputPerMillion": 4.00,
+    "cacheReadPerMillion": 0.08,
+    "stallThresholdSeconds": 120
+  },
   "deepseek-chat": {
     "contextWindow": 1048576,
     "inputPerMillion": 0.27,
@@ -26,5 +82,117 @@
     "outputPerMillion": 2.19,
     "cacheReadPerMillion": 0.14,
     "stallThresholdSeconds": 300
+  },
+  "gpt-5": {
+    "contextWindow": 400000,
+    "inputPerMillion": 1.25,
+    "outputPerMillion": 10.00,
+    "cacheReadPerMillion": 0.125,
+    "stallThresholdSeconds": 120
+  },
+  "gpt-5-mini": {
+    "contextWindow": 400000,
+    "inputPerMillion": 0.25,
+    "outputPerMillion": 2.00,
+    "cacheReadPerMillion": 0.025,
+    "stallThresholdSeconds": 120
+  },
+  "gpt-5-codex": {
+    "contextWindow": 400000,
+    "inputPerMillion": 1.25,
+    "outputPerMillion": 10.00,
+    "cacheReadPerMillion": 0.125,
+    "stallThresholdSeconds": 180
+  },
+  "codex-mini-latest": {
+    "contextWindow": 200000,
+    "inputPerMillion": 1.50,
+    "outputPerMillion": 6.00,
+    "cacheReadPerMillion": 0.375,
+    "stallThresholdSeconds": 120
+  },
+  "o3": {
+    "contextWindow": 200000,
+    "inputPerMillion": 2.00,
+    "outputPerMillion": 8.00,
+    "cacheReadPerMillion": 0.50,
+    "stallThresholdSeconds": 300
+  },
+  "o4-mini": {
+    "contextWindow": 200000,
+    "inputPerMillion": 1.10,
+    "outputPerMillion": 4.40,
+    "cacheReadPerMillion": 0.275,
+    "stallThresholdSeconds": 180
+  },
+  "gpt-4.1": {
+    "contextWindow": 1047576,
+    "inputPerMillion": 2.00,
+    "outputPerMillion": 8.00,
+    "cacheReadPerMillion": 0.50,
+    "stallThresholdSeconds": 120
+  },
+  "gpt-4o": {
+    "contextWindow": 128000,
+    "inputPerMillion": 2.50,
+    "outputPerMillion": 10.00,
+    "cacheReadPerMillion": 1.25,
+    "stallThresholdSeconds": 120
+  },
+  "gemini-4-hydrogen-medium": {
+    "contextWindow": 1048576,
+    "inputPerMillion": 1.25,
+    "outputPerMillion": 10.00,
+    "cacheReadPerMillion": 0.3125,
+    "stallThresholdSeconds": 120
+  },
+  "gemini-4-hydrogen-high": {
+    "contextWindow": 1048576,
+    "inputPerMillion": 1.25,
+    "outputPerMillion": 10.00,
+    "cacheReadPerMillion": 0.3125,
+    "stallThresholdSeconds": 180
+  },
+  "gemini-4-hydrogen-low": {
+    "contextWindow": 1048576,
+    "inputPerMillion": 1.25,
+    "outputPerMillion": 10.00,
+    "cacheReadPerMillion": 0.3125,
+    "stallThresholdSeconds": 120
+  },
+  "gemini-4-neon-medium": {
+    "contextWindow": 1048576,
+    "inputPerMillion": 0.30,
+    "outputPerMillion": 2.50,
+    "cacheReadPerMillion": 0.075,
+    "stallThresholdSeconds": 120
+  },
+  "gemini-4-neon-high": {
+    "contextWindow": 1048576,
+    "inputPerMillion": 0.30,
+    "outputPerMillion": 2.50,
+    "cacheReadPerMillion": 0.075,
+    "stallThresholdSeconds": 180
+  },
+  "gemini-4-carbon-medium": {
+    "contextWindow": 1048576,
+    "inputPerMillion": 0.15,
+    "outputPerMillion": 0.60,
+    "cacheReadPerMillion": 0.0375,
+    "stallThresholdSeconds": 120
+  },
+  "gemini-2.5-pro": {
+    "contextWindow": 1048576,
+    "inputPerMillion": 1.25,
+    "outputPerMillion": 10.00,
+    "cacheReadPerMillion": 0.3125,
+    "stallThresholdSeconds": 180
+  },
+  "gemini-2.5-flash": {
+    "contextWindow": 1048576,
+    "inputPerMillion": 0.30,
+    "outputPerMillion": 2.50,
+    "cacheReadPerMillion": 0.075,
+    "stallThresholdSeconds": 120
   }
 }

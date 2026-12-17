@@ -58,8 +58,12 @@ struct ModelsTests {
         #expect(Provider(providerID: "anthropic") == .anthropic)
         #expect(Provider(providerID: "DeepSeek") == .deepseek)
         #expect(Provider(providerID: "openrouter") == .openrouter)
+        #expect(Provider(providerID: "openai") == .openai)
+        #expect(Provider(providerID: "Google") == .google)
         #expect(Provider(providerID: "other") == .other)
         #expect(Provider(providerID: "gemini") == nil)
+        #expect(Provider.openai.name == "OpenAI")
+        #expect(Provider.google.name == "Google")
         #expect(Provider.other.name == "Other")
     }
 

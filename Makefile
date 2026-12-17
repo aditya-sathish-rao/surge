@@ -19,6 +19,8 @@ stop:
 
 test:
 	@for p in $(PACKAGES); do echo "== $$p"; swift test --package-path Packages/$$p || exit 1; done
+	@echo "== Widget"
+	swift test --package-path Widget --scratch-path build/widget-tests
 
 lint:
 	swiftlint lint --strict

@@ -163,7 +163,7 @@ public struct WalletPoller: WalletPolling {
         switch provider {
         case .deepseek: DeepSeekBalanceParser()
         case .openrouter: OpenRouterBalanceParser()
-        case .anthropic, .other: nil
+        case .anthropic, .openai, .google, .other: nil
         }
     }
 }
