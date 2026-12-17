@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Security
 import SurgeCore
@@ -6,6 +7,10 @@ import SurgeCore
 public protocol WalletKeyProviding: Sendable {
     /// The provider's API key, or nil when the user has not stored one.
     func apiKey(for provider: Provider) throws -> String?
+    /// The API key for a named Keychain account, or nil when missing or unreadable.
+    func key(forAccount account: String) -> String?
+    /// Whether the named Keychain account is configured, missing, or unavailable.
+    func keyState(forAccount account: String) -> ProviderKeyState
 }
 
 public enum WalletKeyError: Error, Sendable, Equatable {
@@ -29,6 +34,16 @@ extension WalletKeyProviding {
         } catch {
             return .unavailable
         }
+    }
+
+    public func key(forAccount account: String) -> String? {
+        guard let provider = Provider(providerID: account) else { return nil }
+        return try? apiKey(for: provider)
+    }
+
+    public func keyState(forAccount account: String) -> ProviderKeyState {
+        guard let provider = Provider(providerID: account) else { return .notConfigured }
+        return keyState(for: provider)
     }
 }
 
@@ -54,32 +69,43 @@ public struct KeychainWalletKeys: WalletKeyStoring {
         provider.rawValue
     }
 
+    /// Returns a 16-character lowercase hex prefix of the key's SHA-256 digest without exposing
+    /// or logging the raw secret.
+    public static func fingerprint(forKey key: String) -> String {
+        let digest = SHA256.hash(data: Data(key.utf8))
+        return digest.prefix(8).map { String(format: "%02x", $0) }.joined()
+    }
+
     public func apiKey(for provider: Provider) throws -> String? {
-        var result: CFTypeRef?
-        let status = SecItemCopyMatching(Self.query(for: provider, service: service) as CFDictionary, &result)
-        switch status {
-        case errSecItemNotFound:
-            return nil
-        case errSecSuccess:
-            guard let data = result as? Data,
-                let stored = String(data: data, encoding: .utf8)
-            else { return nil }
-            let key = stored.trimmingCharacters(in: .whitespacesAndNewlines)
-            return key.isEmpty ? nil : key
-        default:
-            throw WalletKeyError.keychainUnavailable(status: status)
+        try readKey(forAccount: Self.account(for: provider))
+    }
+
+    public func key(forAccount account: String) -> String? {
+        try? readKey(forAccount: account)
+    }
+
+    public func keyState(forAccount account: String) -> ProviderKeyState {
+        do {
+            return try readKey(forAccount: account) == nil ? .notConfigured : .configured
+        } catch {
+            return .unavailable
         }
     }
 
     /// Writes the key as a generic-password item in the login Keychain. An empty key removes it.
     public func saveKey(_ key: String, for provider: Provider) throws {
+        try saveKey(key, forAccount: Self.account(for: provider))
+    }
+
+    /// Writes the key for a named Keychain account. An empty key removes it.
+    public func saveKey(_ key: String, forAccount account: String) throws {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            try removeKey(for: provider)
+            try removeKey(forAccount: account)
             return
         }
         guard let data = trimmed.data(using: .utf8) else { return }
-        let query = Self.baseQuery(for: provider, service: service)
+        let query = Self.baseQuery(forAccount: account, service: service)
         let status = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
         switch status {
         case errSecSuccess:
@@ -98,22 +124,43 @@ public struct KeychainWalletKeys: WalletKeyStoring {
     }
 
     public func removeKey(for provider: Provider) throws {
-        let status = SecItemDelete(Self.baseQuery(for: provider, service: service) as CFDictionary)
+        try removeKey(forAccount: Self.account(for: provider))
+    }
+
+    public func removeKey(forAccount account: String) throws {
+        let status = SecItemDelete(Self.baseQuery(forAccount: account, service: service) as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw WalletKeyError.keychainUnavailable(status: status)
         }
     }
 
-    private static func baseQuery(for provider: Provider, service: String) -> [String: Any] {
+    private func readKey(forAccount account: String) throws -> String? {
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(Self.query(forAccount: account, service: service) as CFDictionary, &result)
+        switch status {
+        case errSecItemNotFound:
+            return nil
+        case errSecSuccess:
+            guard let data = result as? Data,
+                let stored = String(data: data, encoding: .utf8)
+            else { return nil }
+            let key = stored.trimmingCharacters(in: .whitespacesAndNewlines)
+            return key.isEmpty ? nil : key
+        default:
+            throw WalletKeyError.keychainUnavailable(status: status)
+        }
+    }
+
+    private static func baseQuery(forAccount account: String, service: String) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: account(for: provider),
+            kSecAttrAccount as String: account,
         ]
     }
 
-    private static func query(for provider: Provider, service: String) -> [String: Any] {
-        var query = baseQuery(for: provider, service: service)
+    private static func query(forAccount account: String, service: String) -> [String: Any] {
+        var query = baseQuery(forAccount: account, service: service)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         return query

@@ -25,8 +25,18 @@ extension SurgeStateStore {
     /// Provider balances plus one row per subscription window. A quota account has no provider
     /// balance, so its row comes from the window and never from an unavailable poll.
     private func exportedBalances(now: Date) -> [AccountBalance] {
-        let providerRows = balanceRecords.values.filter { !isQuotaAccount($0.provider) }
-        return (providerRows + quotaBalances(now: now)).sorted { $0.provider < $1.provider }
+        let providerRows = balanceRecords.values.filter { !isQuotaAccount($0.id) }
+        return (providerRows + quotaBalances(now: now)).sorted {
+            if $0.provider != $1.provider {
+                return $0.provider < $1.provider
+            }
+            let lhsName = $0.displayName ?? $0.id
+            let rhsName = $1.displayName ?? $1.id
+            if lhsName != rhsName {
+                return lhsName < rhsName
+            }
+            return $0.id < $1.id
+        }
     }
 
     func purgeExpiredDone(now: Date) {

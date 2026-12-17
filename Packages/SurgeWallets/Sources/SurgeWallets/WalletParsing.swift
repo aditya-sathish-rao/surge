@@ -9,11 +9,27 @@ struct WalletBalance: Sendable, Equatable {
     let amountUSD: Double?
     let usageUSD: Double?
     let kind: BalanceKind
+    let label: String?
+    let usageDailyUSD: Double?
+    let usageWeeklyUSD: Double?
+    let usageMonthlyUSD: Double?
 
-    init(amountUSD: Double?, usageUSD: Double? = nil, kind: BalanceKind = .wallet) {
+    init(
+        amountUSD: Double?,
+        usageUSD: Double? = nil,
+        kind: BalanceKind = .wallet,
+        label: String? = nil,
+        usageDailyUSD: Double? = nil,
+        usageWeeklyUSD: Double? = nil,
+        usageMonthlyUSD: Double? = nil
+    ) {
         self.amountUSD = amountUSD
         self.usageUSD = usageUSD
         self.kind = kind
+        self.label = label
+        self.usageDailyUSD = usageDailyUSD
+        self.usageWeeklyUSD = usageWeeklyUSD
+        self.usageMonthlyUSD = usageMonthlyUSD
     }
 }
 
@@ -73,7 +89,15 @@ struct OpenRouterBalanceParser: BalanceResponseParsing {
             throw WalletResponseError.malformedBody
         }
         let amount = response.data.limit.map { max($0 - response.data.usage, 0) }
-        return WalletBalance(amountUSD: amount, usageUSD: response.data.usage, kind: .keyLimit)
+        return WalletBalance(
+            amountUSD: amount,
+            usageUSD: response.data.usage,
+            kind: .keyLimit,
+            label: response.data.label,
+            usageDailyUSD: response.data.usageDaily,
+            usageWeeklyUSD: response.data.usageWeekly,
+            usageMonthlyUSD: response.data.usageMonthly
+        )
     }
 }
 
@@ -82,6 +106,19 @@ private struct OpenRouterKeyResponse: Decodable {
 }
 
 private struct OpenRouterKeyPayload: Decodable {
+    let label: String?
     let usage: Double
+    let usageDaily: Double?
+    let usageWeekly: Double?
+    let usageMonthly: Double?
     let limit: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case label
+        case usage
+        case usageDaily = "usage_daily"
+        case usageWeekly = "usage_weekly"
+        case usageMonthly = "usage_monthly"
+        case limit
+    }
 }
