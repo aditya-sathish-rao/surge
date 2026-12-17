@@ -64,7 +64,8 @@ struct ConnectionPipeline: Sendable {
             body: body,
             path: pathAndQuery.path,
             query: pathAndQuery.query,
-            modelName: JSONUsageParser.model(from: body)
+            modelName: JSONUsageParser.model(from: body),
+            keyFingerprint: KeyFingerprint.from(head)
         )
     }
 
@@ -192,7 +193,8 @@ struct ConnectionPipeline: Sendable {
                     cacheHitTokens: report.cacheHitTokens,
                     currentContextTokens: report.inputTokens,
                     occurredAt: clock(),
-                    reportedCostUSD: report.reportedCostUSD
+                    reportedCostUSD: report.reportedCostUSD,
+                    keyFingerprint: request.keyFingerprint
                 )
             )
         }
@@ -238,4 +240,5 @@ struct ClientRequest {
     let path: String
     let query: String?
     let modelName: String?
+    let keyFingerprint: String?
 }
