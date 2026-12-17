@@ -28,6 +28,38 @@ public struct DailyTokenLedger: Codable, Sendable, Equatable {
         var output: Int
         var cacheHit: Int
         var lastSeenAt: Date
+        var isPartialBaseline: Bool
+
+        enum CodingKeys: String, CodingKey {
+            case input
+            case output
+            case cacheHit
+            case lastSeenAt
+            case isPartialBaseline
+        }
+
+        init(
+            input: Int,
+            output: Int,
+            cacheHit: Int,
+            lastSeenAt: Date,
+            isPartialBaseline: Bool = false
+        ) {
+            self.input = input
+            self.output = output
+            self.cacheHit = cacheHit
+            self.lastSeenAt = lastSeenAt
+            self.isPartialBaseline = isPartialBaseline
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            input = try container.decode(Int.self, forKey: .input)
+            output = try container.decode(Int.self, forKey: .output)
+            cacheHit = try container.decode(Int.self, forKey: .cacheHit)
+            lastSeenAt = try container.decode(Date.self, forKey: .lastSeenAt)
+            isPartialBaseline = try container.decodeIfPresent(Bool.self, forKey: .isPartialBaseline) ?? false
+        }
     }
 
     private var days: [Date: DayTokens]
@@ -79,12 +111,23 @@ public struct DailyTokenLedger: Codable, Sendable, Equatable {
                 let previous = agentTokens[agent.id]
                 let wasActive = activeAgents.contains(agent.id)
                 let returnedAfterAbsence = seenAgents.contains(agent.id) && !wasActive
-                let resetsCounters = agent.countsFromStart == false || returnedAfterAbsence
+                let supersedesPartialBaseline =
+                    previous?.isPartialBaseline == true
+                    && agent.countsFromStart
+                    && !wasActive
+                    && !returnedAfterAbsence
+                let resetsCounters =
+                    !supersedesPartialBaseline
+                    && (agent.countsFromStart == false || returnedAfterAbsence)
                 let inputIncrease: Int
                 let outputIncrease: Int
                 let cacheHitIncrease: Int
                 if let previous {
-                    if resetsCounters,
+                    if supersedesPartialBaseline {
+                        inputIncrease = 0
+                        outputIncrease = 0
+                        cacheHitIncrease = 0
+                    } else if resetsCounters,
                         !wasActive
                             || current.input < previous.input
                             || current.output < previous.output
@@ -116,19 +159,29 @@ public struct DailyTokenLedger: Codable, Sendable, Equatable {
                     days[day] = record
                 }
 
-                if let previous, !resetsCounters {
+                if supersedesPartialBaseline {
+                    agentTokens[agent.id] = AgentTokens(
+                        input: current.input,
+                        output: current.output,
+                        cacheHit: current.cacheHit,
+                        lastSeenAt: now,
+                        isPartialBaseline: false
+                    )
+                } else if let previous, !resetsCounters {
                     agentTokens[agent.id] = AgentTokens(
                         input: max(previous.input, current.input),
                         output: max(previous.output, current.output),
                         cacheHit: max(previous.cacheHit, current.cacheHit),
-                        lastSeenAt: now
+                        lastSeenAt: now,
+                        isPartialBaseline: previous.isPartialBaseline
                     )
                 } else {
                     agentTokens[agent.id] = AgentTokens(
                         input: current.input,
                         output: current.output,
                         cacheHit: current.cacheHit,
-                        lastSeenAt: now
+                        lastSeenAt: now,
+                        isPartialBaseline: agent.countsFromStart == false || returnedAfterAbsence
                     )
                 }
             }

@@ -233,11 +233,6 @@ public struct BillingConfiguration: Sendable, Equatable {
         return accounts.filter { $0.keyFingerprint?.lowercased() == normalized }
     }
 
-    public func account(forKeyFingerprint fingerprint: String) -> BillingAccount? {
-        let matches = accounts(forKeyFingerprint: fingerprint)
-        return matches.count == 1 ? matches[0] : nil
-    }
-
     /// The window an account reports, or nil when none is configured. A missing window is never
     /// filled in with a default, because a budget Surge invented would look like a real one.
     public func quotaWindow(forAccount id: String) -> QuotaWindow? {

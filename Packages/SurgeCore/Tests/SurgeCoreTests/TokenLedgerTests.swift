@@ -166,6 +166,67 @@ struct TokenLedgerTests {
         #expect(ledger.summary(at: now).today == 5_800)
     }
 
+    @Test func relaunchWithinTenMinutesRebasesFullReplayOverPartialBaseline() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appending(path: "surge-token-ledger-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        let fileURL = tempDir.appending(path: "token-ledger.json", directoryHint: .notDirectory)
+
+        var firstRun = DailyTokenLedger(calendar: calendar)
+        firstRun.record(
+            workspaces: [workspace([agent("session-1", input: 800, countsFromStart: false)])],
+            at: now
+        )
+        #expect(firstRun.summary(at: now).today == 800)
+        try firstRun.save(to: fileURL)
+
+        var secondRun = DailyTokenLedger.load(from: fileURL, calendar: calendar)
+        secondRun.record(
+            workspaces: [workspace([agent("session-1", input: 5_800, countsFromStart: true)])],
+            at: now
+        )
+        #expect(secondRun.summary(at: now).today == 800)
+
+        secondRun.record(
+            workspaces: [workspace([agent("session-1", input: 6_000, countsFromStart: true)])],
+            at: now
+        )
+        #expect(secondRun.summary(at: now).today == 1_000)
+    }
+
+    @Test func partialBaselineSurvivesPurgeRecreateThenRelaunchRebases() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appending(path: "surge-token-ledger-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        let fileURL = tempDir.appending(path: "token-ledger.json", directoryHint: .notDirectory)
+
+        var firstRun = DailyTokenLedger(calendar: calendar)
+        firstRun.record(
+            workspaces: [workspace([agent("session-1", input: 800, countsFromStart: false)])],
+            at: now
+        )
+        firstRun.record(workspaces: [], at: now)
+        firstRun.record(
+            workspaces: [workspace([agent("session-1", input: 300, countsFromStart: false)])],
+            at: now
+        )
+        #expect(firstRun.summary(at: now).today == 1_100)
+        try firstRun.save(to: fileURL)
+
+        var secondRun = DailyTokenLedger.load(from: fileURL, calendar: calendar)
+        secondRun.record(
+            workspaces: [workspace([agent("session-1", input: 6_100, countsFromStart: true)])],
+            at: now
+        )
+        #expect(secondRun.summary(at: now).today == 1_100)
+
+        secondRun.record(
+            workspaces: [workspace([agent("session-1", input: 6_200, countsFromStart: true)])],
+            at: now
+        )
+        #expect(secondRun.summary(at: now).today == 1_200)
+    }
+
     @Test func persistenceRoundTripDoesNotDoubleCountOnRelaunch() throws {
         let tempDir = FileManager.default.temporaryDirectory
             .appending(path: "surge-token-ledger-\(UUID().uuidString)", directoryHint: .isDirectory)

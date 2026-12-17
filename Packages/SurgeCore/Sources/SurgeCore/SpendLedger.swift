@@ -16,6 +16,7 @@ public struct DailySpendLedger: Equatable {
     private struct AgentCost: Equatable {
         var costUSD: Double
         var lastSeenAt: Date
+        var isPartialBaseline: Bool = false
     }
 
     /// One balance-derived account's part of a day.
@@ -93,7 +94,11 @@ public struct DailySpendLedger: Equatable {
             }
             for workspace in seed.workspaces {
                 for agent in [workspace.orchestrator] + workspace.workers {
-                    agentCosts[agent.id] = AgentCost(costUSD: agent.estimatedCostUSD, lastSeenAt: seed.generatedAt)
+                    agentCosts[agent.id] = AgentCost(
+                        costUSD: agent.estimatedCostUSD,
+                        lastSeenAt: seed.generatedAt,
+                        isPartialBaseline: agent.countsFromStart == false
+                    )
                 }
             }
             for balance in seed.balances {
@@ -132,10 +137,19 @@ public struct DailySpendLedger: Equatable {
                 let currentCost = max(agent.estimatedCostUSD, 0)
                 let wasActive = activeAgents.contains(agent.id)
                 let returnedAfterAbsence = seenAgents.contains(agent.id) && !wasActive
-                let resetsCounters = agent.countsFromStart == false || returnedAfterAbsence
+                let supersedesPartialBaseline =
+                    previous?.isPartialBaseline == true
+                    && agent.countsFromStart
+                    && !wasActive
+                    && !returnedAfterAbsence
+                let resetsCounters =
+                    !supersedesPartialBaseline
+                    && (agent.countsFromStart == false || returnedAfterAbsence)
                 let increase: Double
                 if let previous {
-                    if resetsCounters, !wasActive || currentCost < previous.costUSD {
+                    if supersedesPartialBaseline {
+                        increase = 0
+                    } else if resetsCounters, !wasActive || currentCost < previous.costUSD {
                         increase = currentCost
                     } else if resetsCounters {
                         increase = currentCost - previous.costUSD
@@ -148,13 +162,24 @@ public struct DailySpendLedger: Equatable {
                 if increase > 0 {
                     book(increase, for: agent, on: day)
                 }
-                if let previous, !resetsCounters {
+                if supersedesPartialBaseline {
+                    agentCosts[agent.id] = AgentCost(
+                        costUSD: currentCost,
+                        lastSeenAt: now,
+                        isPartialBaseline: false
+                    )
+                } else if let previous, !resetsCounters {
                     agentCosts[agent.id] = AgentCost(
                         costUSD: max(previous.costUSD, currentCost),
-                        lastSeenAt: now
+                        lastSeenAt: now,
+                        isPartialBaseline: previous.isPartialBaseline
                     )
                 } else {
-                    agentCosts[agent.id] = AgentCost(costUSD: currentCost, lastSeenAt: now)
+                    agentCosts[agent.id] = AgentCost(
+                        costUSD: currentCost,
+                        lastSeenAt: now,
+                        isPartialBaseline: agent.countsFromStart == false || returnedAfterAbsence
+                    )
                 }
             }
         }
