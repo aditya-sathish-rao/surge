@@ -98,6 +98,10 @@ final class AppModel {
         storeModel.workspaces.map(\.workspace)
     }
 
+    var balances: [AccountBalance] {
+        Self.visibleBalances(from: storeModel.balances)
+    }
+
     var readout: MenuBarReadout {
         MenuBarReadout(
             orchestrators: storeModel.orchestratorCount,
@@ -274,7 +278,7 @@ final class AppModel {
         let snapshot = SurgeSnapshot(
             generatedAt: tree.generatedAt,
             workspaces: tree.workspaces,
-            balances: tree.balances,
+            balances: Self.visibleBalances(from: tree.balances),
             dailySpend: ledger.lastDays(7, at: now)
         )
         await writer.submit(snapshot)
@@ -309,6 +313,14 @@ final class AppModel {
                     status: agent.status
                 )
             }
+        }
+    }
+}
+
+extension AppModel {
+    private static func visibleBalances(from balances: [AccountBalance]) -> [AccountBalance] {
+        balances.filter { balance in
+            balance.quotaWindow != nil || balance.unavailableReason?.category != .notConfigured
         }
     }
 }

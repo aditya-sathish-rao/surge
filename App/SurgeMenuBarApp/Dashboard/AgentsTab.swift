@@ -9,6 +9,7 @@ struct AgentsTab: View {
     let model: AppModel
     @Binding var filter: WorkspaceFilter
     @Binding var expandedAgentID: String?
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
 
     private var workspaces: [WorkspaceRow] {
@@ -24,7 +25,9 @@ struct AgentsTab: View {
             } else {
                 treeCard
             }
-            BalancesCard(balances: model.storeModel.balances, now: model.now)
+            if !model.balances.isEmpty {
+                BalancesCard(balances: model.balances, now: model.now)
+            }
         }
     }
 
@@ -61,7 +64,7 @@ struct AgentsTab: View {
             HStack(spacing: SurgeSpacing.space2) {
                 Text(workspace.name)
                     .font(SurgeTypography.title)
-                    .foregroundStyle(SurgeInk.primary())
+                    .foregroundStyle(SurgeInk.primary(for: colorScheme))
                     .lineLimit(1)
                 if row.attentionCount > 0 {
                     HStack(spacing: SurgeSpacing.space1) {
@@ -75,12 +78,12 @@ struct AgentsTab: View {
                 Spacer(minLength: SurgeSpacing.space2)
                 Text(SurgeFormatting.spend(workspace.spendFigure))
                     .font(SurgeTypography.meta)
-                    .foregroundStyle(SurgeInk.secondary(systemContrast))
+                    .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: systemContrast))
                     .monospacedDigit()
             }
             Text(workspace.projectPath)
                 .font(SurgeTypography.path)
-                .foregroundStyle(SurgeInk.tertiary(systemContrast))
+                .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: systemContrast))
                 .lineLimit(1)
                 .truncationMode(.middle)
         }
@@ -118,6 +121,7 @@ private struct AgentRowItem: View {
     let agent: AgentNode
     let isSubAgent: Bool
     @Binding var expandedAgentID: String?
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
 
     private var isExpanded: Bool { expandedAgentID == agent.id }
@@ -177,10 +181,10 @@ private struct AgentRowItem: View {
         HStack(alignment: .firstTextBaseline, spacing: SurgeSpacing.space2) {
             Text(title)
                 .font(SurgeTypography.label)
-                .foregroundStyle(SurgeInk.tertiary(systemContrast))
+                .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: systemContrast))
             Text(value)
                 .font(monospaced ? SurgeTypography.path : SurgeTypography.meta)
-                .foregroundStyle(SurgeInk.secondary(systemContrast))
+                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: systemContrast))
                 .textSelection(.enabled)
                 .lineLimit(1)
                 .truncationMode(.middle)

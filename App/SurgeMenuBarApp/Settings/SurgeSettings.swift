@@ -131,33 +131,36 @@ final class SurgeSettings {
 
     /// The accounts, bindings and windows the state store resolves against.
     ///
-    /// When a Claude subscription is configured it takes over the `anthropic` account, and the API
-    /// account stays available as `anthropic-api`. Both match `claude-*`, which is exactly the
-    /// case the user has to settle with a binding rather than have Surge guess.
+    /// When a vendor subscription is configured it takes over that vendor's account, and the API
+    /// account stays available as `<id>-api`. Both match the vendor's model prefixes, which is
+    /// the case the user settles with a binding rather than have Surge guess.
     func billingConfiguration() -> BillingConfiguration {
         var accounts = BillingAccount.standard
         var windows: [String: QuotaWindow] = [:]
-        if let window = quotaWindows["anthropic"] {
-            accounts.removeAll { $0.id == "anthropic" }
+        for accountID in Self.subscriptionAccountIDs {
+            guard let window = quotaWindows[accountID],
+                let baseAccount = BillingAccount.standard.first(where: { $0.id == accountID })
+            else { continue }
+            accounts.removeAll { $0.id == accountID }
             accounts.append(
                 BillingAccount(
-                    id: "anthropic",
-                    family: .anthropic,
-                    credentialRef: "anthropic",
+                    id: baseAccount.id,
+                    family: baseAccount.family,
+                    credentialRef: baseAccount.credentialRef,
                     authority: .quotaWindow,
-                    modelPrefixes: ["claude"]
+                    modelPrefixes: baseAccount.modelPrefixes
                 )
             )
             accounts.append(
                 BillingAccount(
-                    id: "anthropic-api",
-                    family: .anthropic,
-                    credentialRef: "anthropic",
+                    id: "\(baseAccount.id)-api",
+                    family: baseAccount.family,
+                    credentialRef: baseAccount.credentialRef,
                     authority: .harnessReported,
-                    modelPrefixes: ["claude"]
+                    modelPrefixes: baseAccount.modelPrefixes
                 )
             )
-            windows["anthropic"] = window
+            windows[accountID] = window
         }
         let knownIDs = Set(accounts.map(\.id))
         return BillingConfiguration(
@@ -166,6 +169,8 @@ final class SurgeSettings {
             quotaWindows: windows
         )
     }
+
+    private static let subscriptionAccountIDs = ["anthropic", "openai", "google"]
 
     func stallThreshold(for modelName: String) -> TimeInterval {
         if let override = stallOverrides[modelName] {

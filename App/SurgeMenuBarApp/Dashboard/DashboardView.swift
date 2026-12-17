@@ -13,6 +13,7 @@ struct DashboardView: View {
     @State private var expandedAgentID: String?
     @State private var contentHeight: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
     @Environment(\.openSettings) private var openSettings
 
@@ -62,12 +63,12 @@ struct DashboardView: View {
             HStack(alignment: .firstTextBaseline, spacing: SurgeSpacing.space1) {
                 Text(SurgeFormatting.cost(model.todaySpendUSD))
                     .font(SurgeTypography.readoutL)
-                    .foregroundStyle(SurgeInk.primary())
+                    .foregroundStyle(SurgeInk.primary(for: colorScheme))
                     .monospacedDigit()
                     .contentTransition(.numericText())
                 Text(model.todaySpendSource.label)
                     .font(SurgeTypography.meta)
-                    .foregroundStyle(SurgeInk.tertiary(systemContrast))
+                    .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: systemContrast))
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
@@ -108,7 +109,7 @@ struct DashboardView: View {
         if model.isPaused {
             Text("Monitoring paused")
                 .font(SurgeTypography.meta)
-                .foregroundStyle(SurgeInk.secondary(systemContrast))
+                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: systemContrast))
         } else if model.storeModel.attentionCount > 0 {
             HStack(spacing: SurgeSpacing.space1) {
                 Image(systemName: "exclamationmark.triangle.fill")
@@ -123,7 +124,7 @@ struct DashboardView: View {
         } else {
             Text("All agents working")
                 .font(SurgeTypography.meta)
-                .foregroundStyle(SurgeInk.secondary(systemContrast))
+                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: systemContrast))
         }
     }
 
@@ -148,7 +149,7 @@ struct DashboardView: View {
         } label: {
             Image(systemName: "ellipsis")
                 .font(SurgeTypography.body)
-                .foregroundStyle(SurgeInk.secondary(systemContrast))
+                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: systemContrast))
                 .frame(width: 24, height: 24)
                 .contentShape(Rectangle())
         }
@@ -162,7 +163,7 @@ struct DashboardView: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(SurgeTypography.body)
-                .foregroundStyle(SurgeInk.secondary(systemContrast))
+                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: systemContrast))
                 .frame(width: 24, height: 24)
                 .contentShape(Rectangle())
         }

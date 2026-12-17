@@ -1,25 +1,16 @@
 import SwiftUI
 
-/// The menu bar item: a template glyph, an attention triangle and count when anything needs the
-/// user, and the PRD's short text readout. It never animates; the changing numbers are the signal.
+/// The menu bar item: a single compact template glyph (`exclamationmark.triangle.fill` when any
+/// agent needs the user, otherwise `bolt.fill`).
 struct MenuBarLabel: View {
     let model: AppModel
 
     private var readout: MenuBarReadout { model.readout }
 
     var body: some View {
-        Label {
-            Text(readout.needsYou ? "\(readout.attentionCount) · \(readout.text)" : readout.text)
-                .monospacedDigit()
-        } icon: {
-            if readout.needsYou {
-                Image(systemName: "exclamationmark.triangle.fill")
-            } else {
-                Image(systemName: "bolt.circle.fill")
-            }
-        }
-        .font(.system(size: 11))
-        .labelStyle(.titleAndIcon)
-        .accessibilityLabel(readout.accessibilityLabel)
+        Image(systemName: readout.needsYou ? "exclamationmark.triangle.fill" : "bolt.fill")
+            .font(.system(size: 14))
+            .imageScale(.medium)
+            .accessibilityLabel(readout.accessibilityLabel)
     }
 }

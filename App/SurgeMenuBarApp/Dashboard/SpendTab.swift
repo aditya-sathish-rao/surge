@@ -8,6 +8,7 @@ import SwiftUI
 /// balance drop for DeepSeek, and estimated everywhere else.
 struct SpendTab: View {
     let model: AppModel
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
 
     var body: some View {
@@ -34,11 +35,13 @@ struct SpendTab: View {
                             + "Estimated is worked out locally from the model's published rates."
                     )
                     .font(SurgeTypography.meta)
-                    .foregroundStyle(SurgeInk.tertiary(systemContrast))
+                    .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: systemContrast))
                     .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            BalancesCard(balances: model.storeModel.balances, now: model.now)
+            if !model.balances.isEmpty {
+                BalancesCard(balances: model.balances, now: model.now)
+            }
         }
     }
 }
