@@ -54,6 +54,42 @@ let piSession = "pi-session"
     await second.shutdown()
 }
 
+@Test func piResumeSeedsModelChangeForTurnWithoutModel() async throws {
+    let fixture = try TailerFixture()
+    defer { fixture.remove() }
+    let url = fixture.piSessionURL(session: piSession)
+    let opening = try [
+        PiSessionFixtures.header(),
+        PiSessionFixtures.turn(PiTurnFixture(model: "claude-sonnet-5-5", input: 10, output: 2)),
+        PiSessionFixtures.modelChange("deepseek-chat"),
+    ].joined(separator: "\n")
+    try fixture.append(opening + "\n", to: url)
+
+    let first = makePiTailer(fixture)
+    let firstRecorder = EventRecorder(first.events())
+    await first.refresh()
+    _ = await firstRecorder.wait(forCount: 2)
+    let checkpoints = await first.checkpoints()
+    await first.shutdown()
+
+    try fixture.append(
+        try PiSessionFixtures.turn(
+            PiTurnFixture(model: nil, input: 20, output: 4, timestamp: PiSessionFixtures.secondTimestamp)
+        ) + "\n",
+        to: url
+    )
+
+    let second = makePiTailer(fixture, checkpoints: checkpoints)
+    let secondRecorder = EventRecorder(second.events())
+    await second.refresh()
+    let resumed = await secondRecorder.wait(forCount: 2)
+    let recorded = turns(in: resumed)
+    #expect(recorded.count == 1)
+    #expect(recorded.first?.modelName == "deepseek-chat")
+    #expect(recorded.first?.inputTokens == 20)
+    await second.shutdown()
+}
+
 @Test func piLineSplitAcrossTwoWritesIsHeldUntilComplete() async throws {
     let fixture = try TailerFixture()
     defer { fixture.remove() }

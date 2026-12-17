@@ -127,6 +127,54 @@ extension TranscriptFileReader {
     mutating func prepareForResume(from url: URL, offset: UInt64) {}
 }
 
+/// Visits complete lines from the end of the bytes before `offset` back toward the start, stopping
+/// when `visit` returns true. This lets a resumed reader recover its last cross-line state without
+/// reading the whole prefix when that state sits near the resume point.
+func scanLinesBackward(from url: URL, before offset: UInt64, visit: (Data) -> Bool) {
+    guard offset > 0, let handle = try? FileHandle(forReadingFrom: url) else { return }
+    defer { try? handle.close() }
+    scanLinesBackward(in: handle, before: offset, visit: visit)
+}
+
+func scanLinesBackward(in handle: FileHandle, before offset: UInt64, visit: (Data) -> Bool) {
+    guard offset > 0 else { return }
+    let chunkSize: UInt64 = 65_536
+    var end = offset
+    var suffix = Data()
+    while end > 0 {
+        let start = end > chunkSize ? end - chunkSize : 0
+        do {
+            try handle.seek(toOffset: start)
+            guard let data = try handle.read(upToCount: Int(end - start)), !data.isEmpty else {
+                return
+            }
+            var buffer = data
+            buffer.append(suffix)
+            var partialFirstLine = false
+            if start > 0 {
+                try handle.seek(toOffset: start - 1)
+                if let prior = try handle.read(upToCount: 1), prior.first != 0x0A {
+                    partialFirstLine = true
+                }
+            }
+            var lines = buffer.split(separator: 0x0A, omittingEmptySubsequences: false)
+            if partialFirstLine, !lines.isEmpty {
+                suffix = Data(lines.removeFirst())
+            } else {
+                suffix = Data()
+            }
+            for line in lines.reversed() where !line.isEmpty {
+                if visit(Data(line)) {
+                    return
+                }
+            }
+        } catch {
+            return
+        }
+        end = start
+    }
+}
+
 /// One harness the tailer reads. Adding a harness means adding a conforming type and a kind.
 protocol TranscriptSourceAdapter: Sendable {
     var info: TranscriptSourceInfo { get }

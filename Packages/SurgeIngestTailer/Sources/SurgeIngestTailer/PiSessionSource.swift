@@ -55,6 +55,23 @@ struct PiSessionReader: TranscriptFileReader {
         self.pricing = pricing
     }
 
+    mutating func prepareForResume(from url: URL, offset: UInt64) {
+        var resumedModel: String?
+        scanLinesBackward(from: url, before: offset) { line in
+            guard let record = try? JSONDecoder().decode(PiSessionRecord.self, from: line) else {
+                return false
+            }
+            guard record.type == "model_change", let modelID = record.modelId, !modelID.isEmpty else {
+                return false
+            }
+            resumedModel = modelID
+            return true
+        }
+        if let resumedModel {
+            model = resumedModel
+        }
+    }
+
     mutating func ingest(line: Data, at date: Date) -> SourceEntry {
         guard let record = try? JSONDecoder().decode(PiSessionRecord.self, from: line) else {
             return SourceEntry()

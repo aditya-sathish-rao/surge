@@ -296,6 +296,100 @@ struct StoreBillingTests {
         #expect(openRouter.costSource != .balanceDerived)
     }
 
+    @Test func firstCumulativeHarnessTotalForResumedAgentIsOnlyABaseline() async throws {
+        let clock = TestClock(StoreFixture.referenceDate)
+        let pipelines = StoreFixture.pipelines(clock: clock)
+        let descriptor = SessionDescriptor(
+            id: "resumed",
+            projectPath: StoreFixture.projectPath,
+            provider: "anthropic",
+            modelName: "claude-sonnet",
+            maxContextWindow: 200_000,
+            occurredAt: StoreFixture.date(0),
+            harness: HarnessIdentity(kind: .claudeCode, sessionID: "resumed", transport: .jsonl),
+            countsFromStart: false
+        )
+        await pipelines.store.apply(.sessionAppeared(descriptor))
+        await pipelines.store.apply(
+            .turnAppended(
+                StoreFixture.turn(
+                    "resumed",
+                    input: 1_000,
+                    output: 100,
+                    at: 1,
+                    harnessReportedCostUSD: 0.50
+                )
+            )
+        )
+
+        var node = try #require(agent("resumed", in: await pipelines.store.tree))
+        #expect(node.costSource == .estimated)
+        #expect(abs(node.estimatedCostUSD - 0.0045) < 0.000_001)
+
+        await pipelines.store.apply(
+            .turnAppended(
+                StoreFixture.turn("resumed", at: 2, harnessReportedCostUSD: 0.55)
+            )
+        )
+        node = try #require(agent("resumed", in: await pipelines.store.tree))
+        #expect(abs(node.estimatedCostUSD - 0.0545) < 0.000_001)
+    }
+
+    @Test func duplicateKeyFingerprintStaysAmbiguousInsteadOfStandardAccount() async throws {
+        let clock = TestClock(StoreFixture.referenceDate)
+        let fingerprint = "abcdef0123456789"
+        let billing = BillingConfiguration(
+            accounts: BillingAccount.standard + [
+                BillingAccount(
+                    id: "deepseek-a",
+                    family: .deepseek,
+                    credentialRef: "deepseek-a",
+                    authority: .balanceDerived,
+                    keyFingerprint: fingerprint
+                ),
+                BillingAccount(
+                    id: "deepseek-b",
+                    family: .deepseek,
+                    credentialRef: "deepseek-b",
+                    authority: .balanceDerived,
+                    keyFingerprint: fingerprint
+                ),
+            ]
+        )
+        let pipelines = StoreFixture.pipelines(clock: clock, billing: billing)
+        let descriptor = WorkerDescriptor(
+            id: "worker-1",
+            provider: "deepseek",
+            modelName: "deepseek-chat",
+            projectPath: StoreFixture.projectPath,
+            parentSessionID: nil,
+            occurredAt: StoreFixture.date(0),
+            keyFingerprint: fingerprint
+        )
+
+        await pipelines.store.apply(.workerAppeared(descriptor))
+        var node = try #require(agent("worker-1", in: await pipelines.store.tree))
+        #expect(node.billingAccount == nil)
+
+        await pipelines.store.apply(
+            .usage(
+                ProxyUsage(
+                    workerID: "worker-1",
+                    provider: "deepseek",
+                    modelName: "deepseek-chat",
+                    inputTokens: 1_000,
+                    outputTokens: 100,
+                    cacheHitTokens: 0,
+                    currentContextTokens: 1_000,
+                    occurredAt: StoreFixture.date(1),
+                    keyFingerprint: fingerprint
+                )
+            )
+        )
+        node = try #require(agent("worker-1", in: await pipelines.store.tree))
+        #expect(node.billingAccount == nil)
+    }
+
     @Test func aProxyUsageModelSwitchReattributesBeforeBookingThatUsage() async throws {
         let clock = TestClock(StoreFixture.referenceDate)
         let pipelines = StoreFixture.pipelines(clock: clock)

@@ -23,6 +23,37 @@ struct BillingTests {
         ]
     )
 
+    @Test func duplicateKeyFingerprintStaysAmbiguous() throws {
+        let configuration = BillingConfiguration(
+            accounts: BillingAccount.standard + [
+                BillingAccount(
+                    id: "deepseek-a",
+                    family: .deepseek,
+                    credentialRef: "deepseek-a",
+                    authority: .balanceDerived,
+                    keyFingerprint: "ABCDEF0123456789"
+                ),
+                BillingAccount(
+                    id: "deepseek-b",
+                    family: .deepseek,
+                    credentialRef: "deepseek-b",
+                    authority: .balanceDerived,
+                    keyFingerprint: "abcdef0123456789"
+                ),
+            ]
+        )
+
+        let attribution = try #require(
+            BillingResolver.attribution(keyFingerprint: " abcdef0123456789 ", configuration: configuration)
+        )
+        guard case .ambiguous(let ids) = attribution else {
+            Issue.record("Expected duplicate fingerprints to stay ambiguous")
+            return
+        }
+        #expect(ids == ["deepseek-a", "deepseek-b"])
+        #expect(BillingResolver.attribution(keyFingerprint: "unmatched", configuration: configuration) == nil)
+    }
+
     @Test func anExplicitBindingWinsOverTheSingleMatchItWouldOtherwiseUse() {
         let openRouter = BillingAccount.standard[2]
         let configuration = BillingConfiguration(

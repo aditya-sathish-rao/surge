@@ -48,6 +48,21 @@ struct ClaudeCodeReader: TranscriptFileReader {
         self.pricing = pricing
     }
 
+    mutating func prepareForResume(from url: URL, offset: UInt64) {
+        var resumedCost: Double?
+        scanLinesBackward(from: url, before: offset) { line in
+            guard let record = try? JSONDecoder().decode(TranscriptRecord.self, from: line) else {
+                return false
+            }
+            guard let harnessCost = record.parse().harnessCostUSD else { return false }
+            resumedCost = harnessCost
+            return true
+        }
+        if let resumedCost {
+            harnessCumulativeUSD = resumedCost
+        }
+    }
+
     mutating func ingest(line: Data, at date: Date) -> SourceEntry {
         guard let record = try? JSONDecoder().decode(TranscriptRecord.self, from: line) else {
             return SourceEntry()

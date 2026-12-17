@@ -118,6 +118,10 @@ extension SurgeStateStore {
     /// backwards is a restarted counter, not a refund, so the baseline resets and nothing is booked.
     private func harnessIncrease(_ agent: inout AgentRecord, cumulative: Double?) -> Double? {
         guard let cumulative else { return nil }
+        guard agent.lastHarnessCumulativeUSD != nil || agent.countsFromStart else {
+            agent.lastHarnessCumulativeUSD = cumulative
+            return nil
+        }
         let previous = agent.lastHarnessCumulativeUSD ?? 0
         agent.lastHarnessCumulativeUSD = cumulative
         let increase = cumulative - previous

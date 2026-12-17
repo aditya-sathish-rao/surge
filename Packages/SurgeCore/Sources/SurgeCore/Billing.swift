@@ -227,10 +227,14 @@ public struct BillingConfiguration: Sendable, Equatable {
         accounts.first { $0.id == id }
     }
 
-    public func account(forKeyFingerprint fingerprint: String) -> BillingAccount? {
+    public func accounts(forKeyFingerprint fingerprint: String) -> [BillingAccount] {
         let normalized = fingerprint.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard normalized.isEmpty == false else { return nil }
-        let matches = accounts.filter { $0.keyFingerprint?.lowercased() == normalized }
+        guard normalized.isEmpty == false else { return [] }
+        return accounts.filter { $0.keyFingerprint?.lowercased() == normalized }
+    }
+
+    public func account(forKeyFingerprint fingerprint: String) -> BillingAccount? {
+        let matches = accounts(forKeyFingerprint: fingerprint)
         return matches.count == 1 ? matches[0] : nil
     }
 
@@ -257,10 +261,13 @@ public enum BillingResolver {
         keyFingerprint: String?,
         configuration: BillingConfiguration
     ) -> BillingAttribution? {
-        guard let keyFingerprint,
-            let account = configuration.account(forKeyFingerprint: keyFingerprint)
-        else { return nil }
-        return .account(account, basis: .keyFingerprint)
+        guard let keyFingerprint else { return nil }
+        let matches = configuration.accounts(forKeyFingerprint: keyFingerprint)
+        switch matches.count {
+        case 0: return nil
+        case 1: return .account(matches[0], basis: .keyFingerprint)
+        default: return .ambiguous(accountIDs: matches.map(\.id).sorted())
+        }
     }
 
     public static func attribution(
