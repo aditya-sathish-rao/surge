@@ -59,7 +59,7 @@ extension TranscriptTailer {
                     projectPath: state.projectPath ?? "",
                     provider: state.provider,
                     modelName: modelName,
-                    maxContextWindow: pricing.contextWindow(forModel: modelName) ?? 0,
+                    maxContextWindow: state.modelContextWindow ?? pricing.contextWindow(forModel: modelName) ?? 0,
                     occurredAt: occurredAt,
                     harness: HarnessIdentity(
                         kind: state.sourceKind.harnessKind,

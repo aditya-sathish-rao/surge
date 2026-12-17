@@ -82,6 +82,8 @@ public actor TranscriptTailer: SessionTailing {
             ClaudeCodeAdapter(root: source.root, pricing: pricing, now: clock)
         case .piAgent:
             PiSessionAdapter(root: source.root, pricing: pricing, now: clock)
+        case .codex:
+            CodexAdapter(root: source.root, pricing: pricing, now: clock)
         }
     }
 
@@ -155,6 +157,7 @@ public actor TranscriptTailer: SessionTailing {
             parentSessionID: file.parentSessionID,
             projectPath: nil,
             harnessVersion: nil,
+            modelContextWindow: nil,
             lastModelName: nil,
             reader: adapter.makeReader(),
             offset: initialOffset(for: file, now: now),
@@ -199,6 +202,9 @@ public actor TranscriptTailer: SessionTailing {
         }
         if let version = entry.harnessVersion, state.harnessVersion == nil {
             state.harnessVersion = version
+        }
+        if let contextWindow = entry.modelContextWindow {
+            state.modelContextWindow = contextWindow
         }
         if let uuid = entry.messageUUID {
             messageOwners[uuid] = state.sessionID

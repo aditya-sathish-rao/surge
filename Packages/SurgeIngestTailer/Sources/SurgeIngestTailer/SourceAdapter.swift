@@ -84,6 +84,8 @@ struct SourceEntry {
     let parentUUID: String?
     /// The harness version the record names, when it names one.
     let harnessVersion: String?
+    /// The model's context window reported by the record, when it names one.
+    let modelContextWindow: Int?
 
     init(
         projectPath: String? = nil,
@@ -91,7 +93,8 @@ struct SourceEntry {
         turn: SourceTurn? = nil,
         messageUUID: String? = nil,
         parentUUID: String? = nil,
-        harnessVersion: String? = nil
+        harnessVersion: String? = nil,
+        modelContextWindow: Int? = nil
     ) {
         self.projectPath = projectPath
         self.provider = provider
@@ -99,6 +102,7 @@ struct SourceEntry {
         self.messageUUID = messageUUID
         self.parentUUID = parentUUID
         self.harnessVersion = harnessVersion
+        self.modelContextWindow = modelContextWindow
     }
 }
 
@@ -189,6 +193,14 @@ enum SourceLayout {
         )
     }
 
+    /// `~/.codex/sessions/YYYY/MM/DD/rollout-<timestamp>-<id>.jsonl`.
+    static func codex(url: URL, relativeComponents: [String]) -> SourceIdentity {
+        SourceIdentity(
+            sessionID: codexSessionID(from: url),
+            parentSessionID: nil
+        )
+    }
+
     private static func claudeCodeParent(in relativeComponents: [String]) -> String? {
         guard
             let index = relativeComponents.firstIndex(of: TailerDefaults.subagentsDirectory),
@@ -202,6 +214,13 @@ enum SourceLayout {
         guard let separator = stem.lastIndex(of: "_") else { return stem }
         let suffix = stem[stem.index(after: separator)...]
         return suffix.isEmpty ? stem : String(suffix)
+    }
+
+    private static func codexSessionID(from url: URL) -> String {
+        let stem = url.deletingPathExtension().lastPathComponent
+        let pattern = /^rollout-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:\.\d+)?-(.+)$/
+        guard let match = stem.wholeMatch(of: pattern) else { return stem }
+        return String(match.output.1)
     }
 }
 
