@@ -1,12 +1,67 @@
 # Surge
 
-A native macOS menu bar app and desktop widget that shows what your coding agents are doing right now: which ones are working, which are waiting on you, which have stalled, how full each context window is, how fast tokens are flowing, and what it has all cost today.
+A native macOS menu bar app and desktop widget for live multi-agent swarms. Watch what your coding agents are doing right now - which ones are working, waiting on you, or stalled, how full each context window is, how fast tokens are flowing, and what today's run costs.
 
-Surge is built for running coding agents across multiple harnesses and subscriptions — Claude Code, Codex, Antigravity, and pi — alongside API/proxy workers on DeepSeek and OpenRouter. It watches all of them in one window so you do not have to tail logs or open multiple billing dashboards.
+<!-- Add docs/media or GitHub asset URLs here before release -->
+<!--
+![Surge 10-second demo](docs/media/demo.gif)
+
+| Light | Dark |
+| --- | --- |
+| ![Surge Light](docs/media/popover-light.png) | ![Surge Dark](docs/media/popover-dark.png) |
+-->
+
+## What Surge supports today
+
+- **Transcript tailing for coding harnesses**: Claude Code, Codex, Antigravity, and pi, including sub-agent trees.
+- **Local pass-through proxy**: DeepSeek and OpenRouter workers via `127.0.0.1:8899` with exact routed model IDs and per-key caps.
+- **Native macOS Light and Dark mode**: Adaptive menu bar popover, floating panel, and desktop widgets.
+- **Desktop widgets**: Small, Medium, and Large "Surge" widgets backed by a debounced App Group snapshot.
+
+**What it is not**: Surge is not a 100-provider billing dashboard. It is built specifically for watching live multi-agent swarms from one native macOS window.
+
+## Privacy & Security
+
+> - **Keychain-only keys**: API keys live in the macOS Keychain, never in plist files, UserDefaults, or disk logs.
+> - **`127.0.0.1`-only proxy**: The local pass-through proxy binds exclusively to loopback and is never reachable from the network.
+> - **Zero prompt/response text decoded or stored**: Transcript `Decodable` structs and proxy parsers only read metadata, token counts, model names, and timestamps; message content never enters memory or disk.
+> - **Apache 2.0**: Open-source licensed under Apache 2.0.
+
+### What Surge reads vs. never reads
+
+| What Surge reads | What Surge never reads |
+| --- | --- |
+| Token counts (input, output, cache hit/miss) | Prompt text or system instructions |
+| Model IDs, timestamps, and harness versions | Assistant responses or reasoning traces |
+| Project workspace paths and session/parent IDs | Tool call arguments, file contents, or command output |
+| Prepaid balance endpoints (for configured keys) | Unconfigured provider accounts or third-party telemetry |
+
+## Install
+
+### Homebrew Cask or DMG (GitHub Releases)
+
+Install the latest signed release via Homebrew Cask:
+
+```sh
+brew install --cask surge
+```
+
+Or download the signed `.dmg` from [GitHub Releases](../../releases) and drag `Surge.app` to `/Applications`.
+
+### Build from source
+
+Requires macOS 14 (Sonoma) or later, full Xcode, and `xcodegen`, `swiftlint`, and `swift-format`:
+
+```sh
+brew install xcodegen swiftlint swift-format
+make run
+```
+
+See [Development](#development) for Xcode setup, signing, and tests.
 
 ## Platform
 
-Surge is a **macOS 14 (Sonoma) or later** app, written in Swift 6 and SwiftUI. It is not an iOS or iPadOS app. The PRD lists iOS, iPadOS and cross-device sync as non-goals for v1.0. It is distributed outside the Mac App Store because it needs direct access to `~/.claude` and the local process table, which the App Sandbox does not allow.
+Surge is a **macOS 14 (Sonoma) or later** app, written in Swift 6 and SwiftUI. It is not an iOS or iPadOS app. It is distributed outside the Mac App Store because it needs direct access to local harness directories (such as `~/.claude`) and the local process table, which the App Sandbox does not allow.
 
 ## What it shows
 
@@ -70,20 +125,13 @@ Each package is a hard compile boundary with its own tests.
 | Package | Responsibility |
 | --- | --- |
 | `SurgeCore` | Domain models, design tokens, pricing table, formatting, cross-package protocols, sample fixtures |
-| `SurgeIngestTailer` | Incremental parsing of Claude Code JSONL transcripts, sub-agent folder detection |
+| `SurgeIngestTailer` | Incremental parsing of harness JSONL transcripts, sub-agent folder detection |
 | `SurgeIngestProxy` | Local pass-through HTTP proxy, usage extraction, process-to-workspace linking |
 | `SurgeWallets` | Balance polling for DeepSeek and OpenRouter, retry and backoff |
 | `SurgeUI` | All shared SwiftUI views: the Fuse, agent rows, tabs, charts, balances card |
 | `SurgeStateStore` | The actor that merges all pipelines, detects stalls, sorts and totals |
 | `SurgeMenuBarApp` | App target: menu bar, settings, shortcut, notifications, snapshot writer |
 | `SurgeWidget` | Widget extension target, reads the snapshot only |
-
-## Privacy
-
-- Prompt and response content is never written to disk. Only token counts, timestamps, model names and balances are stored, in `~/Library/Application Support/Surge/`.
-- API keys live in the macOS Keychain only.
-- The proxy binds to `127.0.0.1` and is never reachable from the network.
-- The only outbound traffic is balance checks and the requests your workers were already making.
 
 ## Documentation
 
@@ -97,17 +145,6 @@ All product and engineering requirements live in [`docs/`](docs/). These files a
 | [`docs/surge.pdf`](docs/surge.pdf) | Original architecture blueprint |
 
 Where documents disagree, the PRD wins. The TRD covers architecture where the PRD is silent, and the design file (v0.2) is the only visual and interaction reference. For example, the PRD allows a short text readout in the menu bar while the design file says one number, so the PRD applies.
-
-## Roadmap
-
-| Milestone | What becomes true |
-| --- | --- |
-| M1 Shell | The app runs in the menu bar and shows an agent tree from mock data, with the Fuse driven by the pricing table |
-| M2 Claude visibility | Any Claude Code session appears live with correct tokens, context and estimated cost |
-| M3 Worker visibility | DeepSeek and OpenRouter workers pointed at the proxy appear nested under the right workspace |
-| M4 Money and widgets | Balances poll live and the widget works at all three sizes |
-
-The TRD (section 15) breaks this into phases that let several agents build in parallel without touching the same files: scaffolding, the `SurgeCore` contract freeze, four parallel package streams, the state store, the app shell and widget, polish, hardening, and packaging.
 
 ## Development
 
@@ -162,8 +199,6 @@ DEVELOPMENT_TEAM = YOURTEAMID
 
 Run `make project` again. The bundle ID prefix is `SURGE_BUNDLE_ID_PREFIX` in `Config/Base.xcconfig`. To add the widget, right-click the desktop, choose Edit Widgets, and add Surge.
 
-Early milestones run on mock data, so you can watch the interface take shape before any live ingestion exists.
-
 ### Fonts
 
 The app and widget bundle the variable Geist Sans font (SIL Open Font License 1.1, from [vercel/geist-font](https://github.com/vercel/geist-font)) and Fira Code (SIL Open Font License 1.1, from [tonsky/FiraCode](https://github.com/tonsky/FiraCode)). Each licence text ships next to its font in `App/SurgeMenuBarApp/Fonts/` and `Widget/SurgeWidget/Fonts/`.
@@ -178,7 +213,9 @@ make format  # apply swift-format
 
 ## Contributing
 
-The full rules are in [`AGENTS.md`](AGENTS.md). In short:
+The full rules are in [`AGENTS.md`](AGENTS.md). To add support for a new coding harness, see [`CONTRIBUTING-ADAPTERS.md`](CONTRIBUTING-ADAPTERS.md).
+
+In short:
 
 - `docs/` is read-only. Never edit the PRD, TRD, design file or blueprint. If they are unclear or wrong, stop and ask.
 - One package, one owner, one branch. A change touches one package and its tests. Frozen public APIs are additive only.
