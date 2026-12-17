@@ -82,6 +82,8 @@ public actor TranscriptTailer: SessionTailing {
             ClaudeCodeAdapter(root: source.root, pricing: pricing, now: clock)
         case .piAgent:
             PiSessionAdapter(root: source.root, pricing: pricing, now: clock)
+        case .antigravity:
+            AntigravityAdapter(root: source.root, pricing: pricing, now: clock)
         }
     }
 
