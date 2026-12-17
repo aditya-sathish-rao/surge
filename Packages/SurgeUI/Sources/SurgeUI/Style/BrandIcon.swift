@@ -203,7 +203,7 @@ private struct DeepSeekWhaleShape: Shape {
     }
 }
 
-private struct ClaudeStarburstShape: Shape {
+struct ClaudeStarburstShape: Shape {
     func path(in rect: CGRect) -> Path {
         let center = CGPoint(x: rect.midX, y: rect.midY)
         let outer = min(rect.width, rect.height) * 0.44
@@ -248,7 +248,7 @@ private struct GeminiSparkleShape: Shape {
     }
 }
 
-private struct OpenAIRosetteShape: Shape {
+struct OpenAIRosetteShape: Shape {
     func path(in rect: CGRect) -> Path {
         let center = CGPoint(x: rect.midX, y: rect.midY)
         let radius = min(rect.width, rect.height) * 0.42
@@ -300,7 +300,7 @@ private struct OpenRouterSplitShape: Shape {
     }
 }
 
-private struct AntigravityOrbitalShape: Shape {
+struct AntigravityOrbitalShape: Shape {
     func path(in rect: CGRect) -> Path {
         let width = rect.width
         let height = rect.height

@@ -66,25 +66,30 @@ public struct AgentRow: View {
     }
 
     private func harnessBadge(_ title: String) -> some View {
-        Text(title)
-            .font(SurgeTypography.label)
-            .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
-            .lineLimit(1)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1.5)
-            .background(
-                SurgeInk.primary(for: colorScheme).opacity(SurgeUIStyle.controlFillOpacity),
-                in: Capsule()
-            )
-            .overlay {
-                if contrastLevel == .increased {
-                    Capsule()
-                        .strokeBorder(
-                            SurgeColors.hairline(for: colorScheme, contrast: .increased),
-                            lineWidth: SurgeUIStyle.contrastOutlineWidth
-                        )
-                }
+        HStack(spacing: 3) {
+            if let kind = resolvedHarnessKind {
+                HarnessIcon(kind: kind)
             }
+            Text(title)
+                .font(SurgeTypography.label)
+                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 5)
+        .padding(.vertical, 1.5)
+        .background(
+            SurgeInk.primary(for: colorScheme).opacity(SurgeUIStyle.controlFillOpacity),
+            in: Capsule()
+        )
+        .overlay {
+            if contrastLevel == .increased {
+                Capsule()
+                    .strokeBorder(
+                        SurgeColors.hairline(for: colorScheme, contrast: .increased),
+                        lineWidth: SurgeUIStyle.contrastOutlineWidth
+                    )
+            }
+        }
     }
 
     private var resolvedHarnessKind: HarnessIdentity.Kind? {
