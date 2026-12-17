@@ -52,7 +52,8 @@ final class AppModel {
 
         let keys = KeychainWalletKeys()
         self.keys = keys
-        let tailer = TranscriptTailer(clock: clock)
+        let enabledSources = TranscriptSource.defaults.filter { settings.isSourceEnabled($0.kind) }
+        let tailer = TranscriptTailer(sources: enabledSources, clock: clock)
         let proxy = ProxyServer(clock: clock)
         // A subscription has no balance endpoint to poll. Its row comes from its window instead.
         let walletAccounts = Self.configuredWalletAccounts(for: settings)

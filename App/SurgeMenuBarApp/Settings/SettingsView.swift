@@ -51,6 +51,8 @@ struct SettingsView: View {
                 )
             }
 
+            SourcesSettingsSection(settings: settings)
+
             Section("Balances") {
                 LabeledContent("Low below") {
                     currencyField($settings.lowBalanceThreshold)
