@@ -6,6 +6,7 @@ public enum TranscriptSourceKind: String, Codable, Sendable, CaseIterable {
     case claudeCode = "claude-code"
     case piAgent = "pi"
     case antigravity
+    case codex
 }
 
 /// How a source's kind and transport are named on a session's harness identity.
@@ -15,6 +16,7 @@ extension TranscriptSourceKind {
         case .claudeCode: .claudeCode
         case .piAgent: .piAgent
         case .antigravity: .antigravity
+        case .codex: .codex
         }
     }
 }
@@ -90,6 +92,9 @@ public struct TranscriptSource: Sendable, Equatable {
     public static let defaultAntigravityRoot = FileManager.default.homeDirectoryForCurrentUser
         .appending(path: ".gemini/antigravity/brain", directoryHint: .isDirectory)
 
+    public static let defaultCodexRoot = FileManager.default.homeDirectoryForCurrentUser
+        .appending(path: ".codex/sessions", directoryHint: .isDirectory)
+
     public static func claudeCode(root: URL = defaultClaudeCodeRoot) -> TranscriptSource {
         TranscriptSource(kind: .claudeCode, root: root)
     }
@@ -102,8 +107,12 @@ public struct TranscriptSource: Sendable, Equatable {
         TranscriptSource(kind: .antigravity, root: root)
     }
 
+    public static func codex(root: URL = defaultCodexRoot) -> TranscriptSource {
+        TranscriptSource(kind: .codex, root: root)
+    }
+
     /// Every harness Surge reads today.
-    public static let defaults: [TranscriptSource] = [.claudeCode(), .pi(), .antigravity()]
+    public static let defaults: [TranscriptSource] = [.claudeCode(), .pi(), .antigravity(), .codex()]
 }
 
 /// What one configured source is, so a consumer can tell an unavailable value from a missing one.

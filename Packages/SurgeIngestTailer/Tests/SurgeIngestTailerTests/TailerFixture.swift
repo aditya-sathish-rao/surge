@@ -7,6 +7,7 @@ import os
 struct TailerFixture {
     let root: URL
     let piRoot: URL
+    let codexRoot: URL
     let clock: TestClock
 
     init(clock: TestClock = TestClock(start: Date())) throws {
@@ -14,10 +15,13 @@ struct TailerFixture {
         let temporary = URL(fileURLWithPath: NSTemporaryDirectory())
         let root = temporary.appending(path: name, directoryHint: .isDirectory)
         let piRoot = temporary.appending(path: "\(name)-pi", directoryHint: .isDirectory)
+        let codexRoot = temporary.appending(path: "\(name)-codex", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: piRoot, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: codexRoot, withIntermediateDirectories: true)
         self.root = root
         self.piRoot = piRoot
+        self.codexRoot = codexRoot
         self.clock = clock
     }
 
@@ -37,6 +41,19 @@ struct TailerFixture {
     func piSessionURL(session: String, project: String = "--Users-dev-workspace--") -> URL {
         piRoot.appending(path: project, directoryHint: .isDirectory)
             .appending(path: "2026-11-18T10-00-00-000Z_\(session).jsonl")
+    }
+
+    /// `~/.codex/sessions/YYYY/MM/DD/rollout-<timestamp>-<id>.jsonl`.
+    func codexSessionURL(
+        session: String,
+        datePath: [String] = ["2026", "11", "18"],
+        timestamp: String = "2026-11-18T10-00-00"
+    ) -> URL {
+        var dir = codexRoot
+        for component in datePath {
+            dir = dir.appending(path: component, directoryHint: .isDirectory)
+        }
+        return dir.appending(path: "rollout-\(timestamp)-\(session).jsonl")
     }
 
     func append(_ text: String, to url: URL) throws {
@@ -74,6 +91,7 @@ struct TailerFixture {
     func remove() {
         try? FileManager.default.removeItem(at: root)
         try? FileManager.default.removeItem(at: piRoot)
+        try? FileManager.default.removeItem(at: codexRoot)
     }
 }
 
