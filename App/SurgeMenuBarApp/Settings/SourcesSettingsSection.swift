@@ -52,12 +52,16 @@ struct SourcesSettingsSection: View {
                 .accessibilityHidden(true)
             Text(isDetected ? "Detected" : "Not found")
                 .font(SurgeTypography.meta)
-                .foregroundStyle(isDetected ? detectedColor : .secondary)
+                .foregroundStyle(isDetected ? detectedTextColor : .secondary)
         }
     }
 
     private var detectedColor: Color {
         colorScheme == .dark ? SurgeColors.green : SurgeColors.emerald
+    }
+
+    private var detectedTextColor: Color {
+        colorScheme == .dark ? SurgeColors.green : .primary
     }
 
     private func sourceBinding(for kind: TranscriptSourceKind) -> Binding<Bool> {

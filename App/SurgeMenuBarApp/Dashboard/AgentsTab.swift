@@ -276,6 +276,10 @@ private struct EmptyAgentsCard: View {
         colorScheme == .dark ? SurgeColors.green : SurgeColors.emerald
     }
 
+    private var detectedTextColor: Color {
+        colorScheme == .dark ? SurgeColors.green : SurgeInk.primary(for: colorScheme)
+    }
+
     var body: some View {
         SurgeCard {
             VStack(alignment: .leading, spacing: SurgeSpacing.space2) {
@@ -301,7 +305,7 @@ private struct EmptyAgentsCard: View {
                                 .font(SurgeTypography.meta)
                                 .foregroundStyle(
                                     source.isDetected
-                                        ? detectedColor
+                                        ? detectedTextColor
                                         : SurgeInk.secondary(for: colorScheme, contrast: systemContrast)
                                 )
                         }
@@ -318,7 +322,9 @@ private struct EmptyAgentsCard: View {
                 }
                 .buttonStyle(.plain)
                 .font(SurgeTypography.meta)
-                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: systemContrast))
+                .foregroundStyle(SurgeInk.primary(for: colorScheme))
+                .padding(.vertical, SurgeSpacing.space1)
+                .contentShape(Rectangle())
             }
         }
         .task {
