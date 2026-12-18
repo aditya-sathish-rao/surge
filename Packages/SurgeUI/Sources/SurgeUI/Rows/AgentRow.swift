@@ -27,6 +27,7 @@ public struct AgentRow: View {
         VStack(alignment: .leading, spacing: SurgeSpacing.space1) {
             firstLine
             secondLine
+            statusLine
         }
         .padding(.leading, indent + horizontalInset)
         .padding(.trailing, trailingInset)
@@ -108,13 +109,19 @@ public struct AgentRow: View {
                 harnessBadge(harnessText)
             }
             Spacer(minLength: SurgeSpacing.space1)
-            Text(presentation.trailingText)
-                .font(SurgeUIFont.rowValue)
-                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
-                .monospacedDigit()
-                .lineLimit(1)
-                .layoutPriority(1)
         }
+    }
+
+    /// The state word and its elapsed time get a full-width line of their own so they are never
+    /// truncated by the model name, harness badge or jump control.
+    private var statusLine: some View {
+        Text(presentation.trailingText)
+            .font(SurgeUIFont.rowValue)
+            .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
+            .monospacedDigit()
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     private func harnessBadge(_ title: String) -> some View {
