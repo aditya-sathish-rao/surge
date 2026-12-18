@@ -36,7 +36,7 @@ Create `Packages/SurgeIngestTailer/Sources/SurgeIngestTailer/<Name>Source.swift`
 
 ### Strict privacy rule
 
-`Decodable` structs in your reader must declare **only** metadata and token/cost fields (such as `timestamp`, `model`, `cwd`, `sessionId`, `usage`, `cost`, and record/parent IDs). Never declare `content`, `prompt`, `message`, `text`, `arguments`, or `output` keys in `Decodable` models. `JSONDecoder` skips unmapped keys, so prompt, response, and tool-output text never enters memory.
+`Decodable` structs in your reader must declare **only** metadata and token/cost fields (such as `timestamp`, `model`, `cwd`, `sessionId`, `usage`, `cost`, and record/parent IDs). Never declare content-bearing keys such as `content`, `prompt`, `text`, `arguments`, or `output` in `Decodable` models. `JSONDecoder` skips unmapped keys, so prompt, response, and tool-output text never enters memory.
 
 ### Implementation notes
 

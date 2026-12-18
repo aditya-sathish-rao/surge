@@ -89,7 +89,7 @@ Test the business logic, not the code.
 ## Writing style
 
 - Plain words. No em dashes: use a plain dash.
-- UI copy follows the writing section of the design file: Working, Waiting for you, Stalled, Orchestrator, Worker, Workspace. Title Case for buttons and menu items, sentence case elsewhere. No all caps labels.
+- UI copy follows the writing section of the design file: Working, Waiting for you, Possibly stalled, Inactive, Orchestrator, Worker, Workspace. Title Case for buttons and menu items, sentence case elsewhere. No all caps labels.
 
 ## Keeping this repo current
 
