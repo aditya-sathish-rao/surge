@@ -48,6 +48,8 @@ struct AgentRecord: Equatable {
     var seenEventIDs: Set<String> = []
     /// True when the tailer saw the transcript from its start, false when it resumed mid-session.
     var countsFromStart = true
+    /// True while the tailer is replaying turns that already existed when the session appeared.
+    var isReplaying = false
     /// The proxy key fingerprint this worker used, when one identified its request.
     var keyFingerprint: String?
 
@@ -122,7 +124,8 @@ struct AgentRecord: Equatable {
             lastTokenAt: lastTokenAt,
             harness: harness,
             billingAccount: billingAccount,
-            countsFromStart: countsFromStart
+            countsFromStart: countsFromStart,
+            isReplaying: isReplaying
         )
     }
 

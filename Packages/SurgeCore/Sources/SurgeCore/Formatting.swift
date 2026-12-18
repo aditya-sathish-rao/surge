@@ -42,10 +42,10 @@ public enum SurgeFormatting {
         switch status {
         case .working: "Working"
         case .waitingForYou: "Waiting for you"
-        case .stalled: "Stalled"
+        case .stalled: "Possibly stalled"
         case .compacting: "Compacting"
         case .idle: "Idle"
-        case .done: "Done"
+        case .done: "Inactive"
         case .noSignal: "No signal"
         }
     }

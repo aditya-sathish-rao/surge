@@ -16,8 +16,8 @@ A native macOS menu bar app and desktop widget for live multi-agent swarms. Watc
 ## What Surge supports today
 
 - **Transcript tailing for coding harnesses**: Claude Code, Codex, Antigravity, and pi, including sub-agent trees.
-- **Waiting-for-you detection**: a harness that stops for the user marks the agent Waiting for you and notifies instead of showing Stalled.
-- **Jump to window**: a Jump to Window action on an agent that needs you (Waiting for you or Stalled) brings its Herdr pane, terminal or IDE window, or project folder to the front.
+- **Provisional status signals**: host-reported waiting status shows Waiting for you and notifies; ordinary transcript turn ends settle to Idle instead of raising attention.
+- **Open App or Reveal Working Directory**: a row action opens the host app Surge can identify (Antigravity, or the single running terminal or IDE) and otherwise reveals the project folder. It never guesses a specific tab, pane or window.
 - **Local pass-through proxy**: DeepSeek and OpenRouter workers via `127.0.0.1:8899` with exact routed model IDs and per-key caps.
 - **Native macOS Light and Dark mode**: Adaptive menu bar popover, floating panel, and desktop widgets.
 - **Desktop widgets**: Small, Medium, and Large "Surge" widgets backed by a debounced snapshot.
@@ -92,10 +92,10 @@ Every agent is in exactly one state. Each state is carried by a symbol, a word a
 | --- | --- |
 | Working | Tokens flowing within the stall threshold (120s by default, configurable per model) |
 | Waiting for you | Blocked on a permission prompt or a question |
-| Stalled | No tokens for longer than the threshold and not waiting for you |
+| Possibly stalled | No tokens for longer than the threshold and not waiting for you |
 | Compacting | Context is being summarised |
 | Idle | Session open, nothing requested |
-| Done | Session ended normally, shown for 10 minutes |
+| Inactive | No new activity past the idle timeout, shown for 10 minutes |
 | No signal | The proxy is down or logs are unreadable |
 
 Sub-agents sit under their parent and never change the parent's state. Workspaces and agents that need attention always sort first.
@@ -117,7 +117,7 @@ Pipelines A, B, C -> SurgeStateStore (actor) -> menu bar and popover (live, in-p
 ```
 
 - Menu bar and popover are fully live. They observe the state store directly, with no polling.
-- The widget is a separate process with a system refresh budget. It only reads a small snapshot file the app writes to `~/Library/Application Support/Surge/snapshot.json`; once a signed build has the App Group entitlement the same file moves to the App Group container. Snapshot writes are debounced to every 5 seconds and widget reloads to at most once a minute. Running timers such as "Stalled 3m 14s" tick on their own, and the widget says "Updated 2 min ago" when data is more than 5 minutes old.
+- The widget is a separate process with a system refresh budget. It only reads a small snapshot file the app writes to `~/Library/Application Support/Surge/snapshot.json`; once a signed build has the App Group entitlement the same file moves to the App Group container. Snapshot writes are debounced to every 5 seconds and widget reloads to at most once a minute. Running timers such as "Possibly stalled 3m 14s" tick on their own, and the widget says "Updated 2 min ago" when data is more than 5 minutes old.
 - Point a worker at the proxy by setting its base URL, for example `OPENAI_BASE_URL=http://127.0.0.1:8899/deepseek` or `http://127.0.0.1:8899/openrouter`. The proxy forwards the worker's own credentials untouched and only reads the usage figures from the response.
 
 ### Swift packages

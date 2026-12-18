@@ -34,6 +34,7 @@ extension SurgeStateStore {
             )
         if let harness = descriptor.harness { agent.harness = harness }
         agent.countsFromStart = descriptor.countsFromStart
+        agent.isReplaying = descriptor.isReplay
         // A sub-agent transcript names its parent, so it is never a peer of the session that
         // spawned it even when it was tailed first.
         if let parent = descriptor.parentSessionID, parent != agent.id {
@@ -92,10 +93,7 @@ extension SurgeStateStore {
             contextTokens: turn.currentContextTokens,
             maxContextWindow: turnWindow
         )
-        if turn.awaitsUser, agent.isTopLevel, turn.occurredAt >= agent.phaseChangedAt {
-            agent.phase = .waitingForYou
-            agent.phaseChangedAt = turn.occurredAt
-        }
+        applyTurnPhase(turn, to: &agent)
         let providerChanged = turn.provider != nil && agent.provider != previousProvider
         let modelChanged = agent.modelName != previousModelName
         if providerChanged || modelChanged {
@@ -114,7 +112,16 @@ extension SurgeStateStore {
             harnessReportedUSD: turn.turnHarnessReportedUSD,
             harnessReportedCumulativeUSD: turn.harnessReportedCostUSD
         )
+        if turn.endsReplay {
+            agent.isReplaying = false
+        }
         replace(agent, at: location.projectPath)
+    }
+
+    private func applyTurnPhase(_ turn: TurnAppended, to agent: inout AgentRecord) {
+        guard turn.awaitsUser, turn.occurredAt >= agent.phaseChangedAt else { return }
+        agent.phase = .idle(since: turn.occurredAt)
+        agent.phaseChangedAt = turn.occurredAt
     }
 
     func merge(sessionEnded sessionID: String, at occurredAt: Date) {

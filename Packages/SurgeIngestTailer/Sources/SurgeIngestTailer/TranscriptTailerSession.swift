@@ -86,7 +86,12 @@ extension TranscriptTailer {
         unresolvedParentUUIDs[sessionID] = nil
     }
 
-    func publishAppearance(of state: FileState, modelName: String, at occurredAt: Date) {
+    func publishAppearance(
+        of state: FileState,
+        modelName: String,
+        at occurredAt: Date,
+        isReplay: Bool = false
+    ) {
         sink.publish(
             .sessionAppeared(
                 SessionDescriptor(
@@ -103,7 +108,8 @@ extension TranscriptTailer {
                         transport: state.transport
                     ),
                     parentSessionID: state.parentSessionID,
-                    countsFromStart: state.countsFromStart
+                    countsFromStart: state.countsFromStart,
+                    isReplay: isReplay
                 )
             )
         )

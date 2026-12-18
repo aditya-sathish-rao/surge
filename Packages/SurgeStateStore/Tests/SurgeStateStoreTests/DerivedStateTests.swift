@@ -70,7 +70,7 @@ struct DerivedStateTests {
         #expect(tree.workspaces.first?.orchestrator.status == .waitingForYou)
     }
 
-    @Test func awaitsUserTurnTransitionsToWaitingForYouWithoutStallingAndClearsOnNextTurn() async {
+    @Test func ordinaryTurnEndDropsTheAgentToIdleWithoutAttentionAndClearsOnNextTurn() async {
         let clock = TestClock(StoreFixture.referenceDate)
         let harness = StoreFixture.pipelines(clock: clock)
         await harness.store.apply(.sessionAppeared(StoreFixture.session(at: 0)))
@@ -79,12 +79,14 @@ struct DerivedStateTests {
             .turnAppended(StoreFixture.turn(output: 50, at: 10, awaitsUser: true))
         )
         var tree = await harness.store.tree
-        #expect(tree.workspaces.first?.orchestrator.status == .waitingForYou)
+        #expect(tree.workspaces.first?.orchestrator.status == .idle(since: StoreFixture.date(10)))
+        #expect(tree.attentionCount == 0)
 
         clock.advance(1_000)
         await harness.store.refresh()
         tree = await harness.store.tree
-        #expect(tree.workspaces.first?.orchestrator.status == .waitingForYou)
+        #expect(tree.workspaces.first?.orchestrator.status == .idle(since: StoreFixture.date(10)))
+        #expect(tree.attentionCount == 0)
 
         await harness.store.apply(
             .turnAppended(StoreFixture.turn(output: 20, at: 1_010, awaitsUser: false))
@@ -97,9 +99,7 @@ struct DerivedStateTests {
         let clock = TestClock(StoreFixture.referenceDate)
         let harness = StoreFixture.pipelines(clock: clock)
         await harness.store.apply(.sessionAppeared(StoreFixture.session(at: 0)))
-        await harness.store.apply(
-            .turnAppended(StoreFixture.turn(output: 50, at: 10, awaitsUser: true))
-        )
+        await harness.store.record(.waitingForYou, for: "session-a", at: StoreFixture.date(10))
 
         clock.advance(700)
         await harness.store.refresh()

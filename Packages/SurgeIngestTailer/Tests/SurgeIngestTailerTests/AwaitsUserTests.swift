@@ -38,7 +38,7 @@ struct AwaitsUserTests {
         await tailer.shutdown()
     }
 
-    @Test func claudeCodeSubagentTranscriptNeverAwaitsUser() async throws {
+    @Test func claudeCodeSubagentTranscriptMarksItsOwnTurnEnd() async throws {
         let fixture = try TailerFixture()
         defer { fixture.remove() }
         let parent = "parent-session"
@@ -70,7 +70,7 @@ struct AwaitsUserTests {
         let events = await recorder.wait(forCount: 4)
         let turns = turns(in: events)
         #expect(turns.first { $0.sessionID == parent }?.awaitsUser == true)
-        #expect(turns.first { $0.sessionID == "agent-child" }?.awaitsUser == false)
+        #expect(turns.first { $0.sessionID == "agent-child" }?.awaitsUser == true)
         await tailer.shutdown()
     }
 

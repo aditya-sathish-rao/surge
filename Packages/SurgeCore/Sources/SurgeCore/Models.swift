@@ -65,6 +65,8 @@ public struct AgentNode: Identifiable, Codable, Sendable, Equatable {
     public var billingAccount: BillingAccount?
     /// False when the tailer resumed mid-session, so these counters cover only the turns it read.
     public let countsFromStart: Bool
+    /// True while the tailer is replaying turns that already existed when the session appeared.
+    public let isReplaying: Bool
 
     public init(
         id: String,
@@ -81,7 +83,8 @@ public struct AgentNode: Identifiable, Codable, Sendable, Equatable {
         lastTokenAt: Date,
         harness: HarnessIdentity? = nil,
         billingAccount: BillingAccount? = nil,
-        countsFromStart: Bool = true
+        countsFromStart: Bool = true,
+        isReplaying: Bool = false
     ) {
         self.id = id
         self.provider = provider
@@ -98,6 +101,7 @@ public struct AgentNode: Identifiable, Codable, Sendable, Equatable {
         self.harness = harness
         self.billingAccount = billingAccount
         self.countsFromStart = countsFromStart
+        self.isReplaying = isReplaying
     }
 
     /// The same vocabulary with the unavailable case spelled out.
@@ -124,6 +128,7 @@ public struct AgentNode: Identifiable, Codable, Sendable, Equatable {
         case harness
         case billingAccount
         case countsFromStart
+        case isReplaying
     }
 
     /// A snapshot written before the cost source existed still reads as a local estimate.
@@ -144,6 +149,7 @@ public struct AgentNode: Identifiable, Codable, Sendable, Equatable {
         harness = try container.decodeIfPresent(HarnessIdentity.self, forKey: .harness)
         billingAccount = try container.decodeIfPresent(BillingAccount.self, forKey: .billingAccount)
         countsFromStart = try container.decodeIfPresent(Bool.self, forKey: .countsFromStart) ?? true
+        isReplaying = try container.decodeIfPresent(Bool.self, forKey: .isReplaying) ?? false
     }
 
     public var contextUsageRatio: Double {

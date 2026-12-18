@@ -134,6 +134,8 @@ enum StoreFixture {
         provider: String = "anthropic",
         parent: String? = nil,
         harness: HarnessIdentity? = nil,
+        countsFromStart: Bool = true,
+        isReplay: Bool = false,
         at offset: TimeInterval = 0
     ) -> SessionDescriptor {
         SessionDescriptor(
@@ -145,7 +147,9 @@ enum StoreFixture {
             occurredAt: date(offset),
             harness: harness
                 ?? HarnessIdentity(kind: .claudeCode, version: "2.0.31", sessionID: id, transport: .jsonl),
-            parentSessionID: parent
+            parentSessionID: parent,
+            countsFromStart: countsFromStart,
+            isReplay: isReplay
         )
     }
 
@@ -181,7 +185,8 @@ enum StoreFixture {
         turnHarnessReportedUSD: Double? = nil,
         provider: String? = nil,
         awaitsUser: Bool = false,
-        maxContextWindow: Int? = nil
+        maxContextWindow: Int? = nil,
+        endsReplay: Bool = false
     ) -> TurnAppended {
         TurnAppended(
             sessionID: sessionID,
@@ -197,7 +202,8 @@ enum StoreFixture {
             turnHarnessReportedUSD: turnHarnessReportedUSD,
             provider: provider,
             awaitsUser: awaitsUser,
-            maxContextWindow: maxContextWindow
+            maxContextWindow: maxContextWindow,
+            endsReplay: endsReplay
         )
     }
 

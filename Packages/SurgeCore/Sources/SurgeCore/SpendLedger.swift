@@ -132,6 +132,7 @@ public struct DailySpendLedger: Equatable {
         var present: Set<String> = []
         for workspace in workspaces {
             for agent in [workspace.orchestrator] + workspace.workers {
+                guard !agent.isReplaying else { continue }
                 present.insert(agent.id)
                 let previous = agentCosts[agent.id]
                 let currentCost = max(agent.estimatedCostUSD, 0)

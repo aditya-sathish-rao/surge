@@ -23,7 +23,8 @@ struct SpendLedgerTests {
         source: CostSource?,
         account: String? = "deepseek",
         harness: HarnessIdentity? = nil,
-        countsFromStart: Bool = true
+        countsFromStart: Bool = true,
+        isReplaying: Bool = false
     ) -> AgentNode {
         AgentNode(
             id: id,
@@ -35,7 +36,8 @@ struct SpendLedgerTests {
             lastTokenAt: now,
             harness: harness,
             billingAccount: account.flatMap { id in BillingAccount.standard.first { $0.id == id } },
-            countsFromStart: countsFromStart
+            countsFromStart: countsFromStart,
+            isReplaying: isReplaying
         )
     }
 

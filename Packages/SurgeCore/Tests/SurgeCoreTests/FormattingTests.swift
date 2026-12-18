@@ -34,9 +34,9 @@ struct FormattingTests {
         #expect(SurgeFormatting.statusWord(.waitingForYou) == "Waiting for you")
         #expect(SurgeFormatting.statusWord(.compacting) == "Compacting")
         #expect(SurgeFormatting.statusWord(.noSignal) == "No signal")
-        #expect(SurgeFormatting.statusWord(.stalled(since: now.addingTimeInterval(-194))) == "Stalled")
+        #expect(SurgeFormatting.statusWord(.stalled(since: now.addingTimeInterval(-194))) == "Possibly stalled")
         #expect(SurgeFormatting.statusWord(.idle(since: now.addingTimeInterval(-240))) == "Idle")
-        #expect(SurgeFormatting.statusWord(.done) == "Done")
+        #expect(SurgeFormatting.statusWord(.done) == "Inactive")
     }
 
     @Test func statusLabelsCarryWordsAndElapsedTime() {
@@ -45,13 +45,15 @@ struct FormattingTests {
         #expect(SurgeFormatting.statusLabel(.compacting, now: now) == "Compacting")
         #expect(SurgeFormatting.statusLabel(.noSignal, now: now) == "No signal")
         #expect(
-            SurgeFormatting.statusLabel(.stalled(since: now.addingTimeInterval(-194)), now: now) == "Stalled 3m 14s"
+            SurgeFormatting.statusLabel(.stalled(since: now.addingTimeInterval(-194)), now: now)
+                == "Possibly stalled 3m 14s"
         )
         #expect(SurgeFormatting.statusLabel(.idle(since: now.addingTimeInterval(-240)), now: now) == "Idle 4m")
         #expect(
-            SurgeFormatting.statusLabel(.done, now: now, lastActivityAt: now.addingTimeInterval(-2_520)) == "Done · 42m"
+            SurgeFormatting.statusLabel(.done, now: now, lastActivityAt: now.addingTimeInterval(-2_520))
+                == "Inactive · 42m"
         )
-        #expect(SurgeFormatting.statusLabel(.done, now: now) == "Done")
+        #expect(SurgeFormatting.statusLabel(.done, now: now) == "Inactive")
     }
 
     @Test func balanceLabelDistinguishesLowEmptyAndUnavailable() {

@@ -63,3 +63,34 @@ import Testing
     #expect(turnEvents.last?.awaitsUser == true)
     await tailer.shutdown()
 }
+
+@Test func initialReplayMarksAppearanceAndLastTurnThenLaterTurnsAreIncremental() async throws {
+    let fixture = try TailerFixture()
+    defer { fixture.remove() }
+    let url = fixture.sessionURL(session: "session-1")
+    let first = try TranscriptFixtures.turn(TurnFixture(input: 10, output: 2))
+    let second = try TranscriptFixtures.turn(
+        TurnFixture(input: 20, output: 4, timestamp: "2026-11-18T10:00:05.000Z")
+    )
+    try fixture.append(first + "\n" + second + "\n", to: url)
+
+    let tailer = makeTailer(fixture)
+    let recorder = EventRecorder(tailer.events())
+    await tailer.refresh()
+
+    let initial = await recorder.wait(forCount: 3)
+    #expect(appeared(in: initial).count == 1)
+    #expect(appeared(in: initial).first?.isReplay == true)
+    #expect(turns(in: initial).map(\.endsReplay) == [false, true])
+
+    let third = try TranscriptFixtures.turn(
+        TurnFixture(input: 30, output: 6, timestamp: "2026-11-18T10:00:10.000Z")
+    )
+    try fixture.append(third + "\n", to: url)
+    await tailer.refresh()
+
+    let all = await recorder.wait(forCount: 4)
+    #expect(appeared(in: all).count == 1)
+    #expect(turns(in: all).map(\.endsReplay) == [false, true, false])
+    await tailer.shutdown()
+}

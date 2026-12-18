@@ -98,4 +98,6 @@ struct FileState {
     /// True when the tailer started at the beginning of the transcript rather than at a resume offset.
     var countsFromStart: Bool
     var appearanceDirty: Bool
+    /// True until the turns read from an initial replay have all been published.
+    var replaying: Bool
 }

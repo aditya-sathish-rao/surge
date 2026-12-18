@@ -63,6 +63,7 @@ public struct DailyTokenLedger: Codable, Sendable, Equatable {
         var present: Set<String> = []
         for workspace in workspaces {
             for agent in [workspace.orchestrator] + workspace.workers {
+                guard !agent.isReplaying else { continue }
                 present.insert(agent.id)
                 let current = (
                     input: max(agent.inputTokens, 0),

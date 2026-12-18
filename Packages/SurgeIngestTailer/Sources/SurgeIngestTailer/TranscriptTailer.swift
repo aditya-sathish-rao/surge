@@ -189,7 +189,8 @@ public actor TranscriptTailer: SessionTailing {
             cost: SessionCostAccumulator(),
             seenEventIDs: [],
             countsFromStart: offset == 0,
-            appearanceDirty: false
+            appearanceDirty: false,
+            replaying: offset == 0
         )
     }
 
@@ -221,57 +222,6 @@ public actor TranscriptTailer: SessionTailing {
 }
 
 extension TranscriptTailer {
-    /// Parses complete lines and keeps the unterminated remainder for the next write.
-    private func drain(_ state: inout FileState, now: Date) {
-        while let newline = state.pending.firstIndex(of: 0x0A) {
-            let length = state.pending.distance(from: state.pending.startIndex, to: newline)
-            let line = Data(state.pending.prefix(length))
-            state.pending.removeFirst(length + 1)
-            process(line, state: &state, now: now)
-        }
-    }
-
-    private func process(_ line: Data, state: inout FileState, now: Date) {
-        guard !line.isEmpty else { return }
-        let entry = state.reader.ingest(line: line, at: now)
-        applyMetadata(from: entry, to: &state)
-        guard let turn = entry.turn else { return }
-        // A repeated record id is the same write seen twice: branched, resumed or sub-agent work
-        // can repeat one. Its tokens and its cost are already counted.
-        if let eventID = turn.eventID, !state.seenEventIDs.insert(eventID).inserted {
-            return
-        }
-
-        let occurredAt = turn.occurredAt ?? now
-        state.lastModelName = turn.model
-        // A session that went quiet and then wrote again is a new appearance for the state store.
-        let replayedFromStart = state.appearanceDirty
-        if !state.appeared || state.ended || replayedFromStart {
-            if state.ended, !replayedFromStart {
-                state.countsFromStart = false
-            }
-            state.appeared = true
-            state.ended = false
-            state.appearanceDirty = false
-            publishAppearance(of: state, modelName: turn.model, at: occurredAt)
-        }
-        publishTurn(
-            turn,
-            provider: entry.provider ?? (state.provider.isEmpty ? nil : state.provider),
-            state: &state,
-            occurredAt: occurredAt
-        )
-    }
-
-    private func applyMetadata(from entry: SourceEntry, to state: inout FileState) {
-        if let projectPath = entry.projectPath { state.projectPath = projectPath }
-        if let provider = entry.provider { state.provider = provider }
-        if let version = entry.harnessVersion, state.harnessVersion == nil { state.harnessVersion = version }
-        if let contextWindow = entry.modelContextWindow { state.modelContextWindow = contextWindow }
-        if let uuid = entry.messageUUID { messageOwners[uuid] = state.sessionID }
-        if let parentUUID = entry.parentUUID { unresolvedParentUUIDs[state.sessionID] = parentUUID }
-    }
-
     private func endIdleSessions(now: Date) {
         for path in files.keys.sorted() {
             guard
@@ -319,39 +269,6 @@ extension TranscriptTailer {
 }
 
 extension TranscriptTailer {
-    private func publishTurn(
-        _ turn: SourceTurn,
-        provider: String?,
-        state: inout FileState,
-        occurredAt: Date
-    ) {
-        state.cost.add(
-            turn.cost,
-            tokenCount: turn.inputTokens + turn.outputTokens + turn.cacheHitTokens
-        )
-        state.cost.recordHarnessTotal(turn.harnessCumulativeCostUSD)
-        sink.publish(
-            .turnAppended(
-                TurnAppended(
-                    sessionID: state.sessionID,
-                    modelName: turn.model,
-                    inputTokens: turn.inputTokens,
-                    outputTokens: turn.outputTokens,
-                    cacheHitTokens: turn.cacheHitTokens,
-                    currentContextTokens: turn.currentContextTokens,
-                    occurredAt: occurredAt,
-                    eventID: turn.eventID,
-                    harnessReportedCostUSD: turn.harnessCumulativeCostUSD,
-                    turnProviderReportedUSD: turn.cost.providerReportedUSD,
-                    turnHarnessReportedUSD: turn.cost.harnessReportedUSD,
-                    provider: provider,
-                    awaitsUser: turn.awaitsUser && state.parentSessionID == nil,
-                    maxContextWindow: turn.maxContextWindow
-                )
-            )
-        )
-    }
-
     /// Reads the bytes that arrived since the last look, holding an unterminated line for the next
     /// write instead of parsing half of it.
     func read(_ file: SourceFile, from adapter: any TranscriptSourceAdapter, now: Date) {

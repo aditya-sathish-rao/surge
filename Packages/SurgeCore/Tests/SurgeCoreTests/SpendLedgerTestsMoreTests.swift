@@ -150,4 +150,44 @@ extension SpendLedgerTests {
         #expect(abs(ledger.todayTotal(at: now) - 0.07) < delta)
     }
 
+    private func replayingAgent(_ cost: Double, isReplaying: Bool) -> AgentNode {
+        agent(
+            "session-1",
+            provider: "deepseek",
+            cost: cost,
+            source: .estimated,
+            countsFromStart: true,
+            isReplaying: isReplaying
+        )
+    }
+
+    @Test func relaunchIncrementalReplaySeriesRebasesOnlyWhenReplayCompletes() {
+        let partial = agent(
+            "session-1",
+            provider: "deepseek",
+            cost: 0.05,
+            source: .estimated,
+            countsFromStart: false
+        )
+        let seed = SurgeSnapshot(
+            generatedAt: now.addingTimeInterval(-300),
+            workspaces: [workspace([partial])],
+            balances: [],
+            dailySpend: [DailySpendPoint(date: now, spendByProvider: ["deepseek": 0.05])]
+        )
+        var ledger = DailySpendLedger(seed: seed, calendar: calendar)
+
+        ledger.record(workspaces: [workspace([replayingAgent(0, isReplaying: true)])], at: now)
+        #expect(abs(ledger.todayTotal(at: now) - 0.05) < delta)
+
+        ledger.record(workspaces: [workspace([replayingAgent(0.10, isReplaying: true)])], at: now)
+        #expect(abs(ledger.todayTotal(at: now) - 0.05) < delta)
+
+        ledger.record(workspaces: [workspace([replayingAgent(0.55, isReplaying: false)])], at: now)
+        #expect(abs(ledger.todayTotal(at: now) - 0.05) < delta)
+
+        ledger.record(workspaces: [workspace([replayingAgent(0.57, isReplaying: false)])], at: now)
+        #expect(abs(ledger.todayTotal(at: now) - 0.07) < delta)
+    }
+
 }

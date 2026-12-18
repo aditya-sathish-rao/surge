@@ -6,15 +6,21 @@ import SwiftUI
 public struct AgentRow: View {
     private let presentation: AgentRowPresentation
     private let onJumpToWindow: (() -> Void)?
+    private let navigationLabel: String
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
     @Environment(\.surgeAppearance) private var appearance
 
     private var contrastLevel: ColorSchemeContrast { SurgeAccessibility.contrast(appearance, system: systemContrast) }
 
-    public init(_ presentation: AgentRowPresentation, onJumpToWindow: (() -> Void)? = nil) {
+    public init(
+        _ presentation: AgentRowPresentation,
+        onJumpToWindow: (() -> Void)? = nil,
+        navigationLabel: String = "Open App"
+    ) {
         self.presentation = presentation
         self.onJumpToWindow = onJumpToWindow
+        self.navigationLabel = navigationLabel
     }
 
     public var body: some View {
@@ -76,8 +82,8 @@ public struct AgentRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("Jump to window")
-            .accessibilityLabel("Jump to \(presentation.modelName) window")
+            .help(navigationLabel)
+            .accessibilityLabel("\(navigationLabel), \(presentation.modelName)")
             .padding(.trailing, horizontalInset)
         }
     }

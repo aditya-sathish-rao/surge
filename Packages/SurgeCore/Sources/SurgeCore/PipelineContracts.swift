@@ -26,6 +26,8 @@ public struct SessionDescriptor: Identifiable, Codable, Sendable, Equatable {
     public let parentSessionID: String?
     /// False when the tailer resumed mid-session, so the store's token counters start at the resume.
     public let countsFromStart: Bool
+    /// True when this appearance begins a replay of turns that already existed on disk.
+    public let isReplay: Bool
 
     public init(
         id: String,
@@ -36,7 +38,8 @@ public struct SessionDescriptor: Identifiable, Codable, Sendable, Equatable {
         occurredAt: Date,
         harness: HarnessIdentity? = nil,
         parentSessionID: String? = nil,
-        countsFromStart: Bool = true
+        countsFromStart: Bool = true,
+        isReplay: Bool = false
     ) {
         self.id = id
         self.projectPath = projectPath
@@ -47,6 +50,7 @@ public struct SessionDescriptor: Identifiable, Codable, Sendable, Equatable {
         self.harness = harness
         self.parentSessionID = parentSessionID
         self.countsFromStart = countsFromStart
+        self.isReplay = isReplay
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -59,6 +63,7 @@ public struct SessionDescriptor: Identifiable, Codable, Sendable, Equatable {
         case harness
         case parentSessionID
         case countsFromStart
+        case isReplay
     }
 
     public init(from decoder: Decoder) throws {
@@ -72,6 +77,7 @@ public struct SessionDescriptor: Identifiable, Codable, Sendable, Equatable {
         harness = try container.decodeIfPresent(HarnessIdentity.self, forKey: .harness)
         parentSessionID = try container.decodeIfPresent(String.self, forKey: .parentSessionID)
         countsFromStart = try container.decodeIfPresent(Bool.self, forKey: .countsFromStart) ?? true
+        isReplay = try container.decodeIfPresent(Bool.self, forKey: .isReplay) ?? false
     }
 }
 
@@ -99,10 +105,13 @@ public struct TurnAppended: Codable, Sendable, Equatable {
     /// The provider that billed this turn, when known (e.g. `"openrouter"`, `"deepseek"`).
     /// Nil when the source cannot say or the turn predates per-turn provider tracking.
     public let provider: String?
-    /// True when the harness reports that the agent has finished responding and is waiting on the user.
+    /// True when the harness marks the turn as ended. A transcript turn end is not a host-reported
+    /// approval, so the store uses it only to settle the agent to inactive.
     public let awaitsUser: Bool
     /// The context window the record reported for this turn, when it names one.
     public let maxContextWindow: Int?
+    /// True on the last turn drained as part of an initial replay, so replay state can settle.
+    public let endsReplay: Bool
 
     enum CodingKeys: String, CodingKey {
         case sessionID
@@ -119,6 +128,7 @@ public struct TurnAppended: Codable, Sendable, Equatable {
         case provider
         case awaitsUser
         case maxContextWindow
+        case endsReplay
     }
 
     public init(
@@ -135,7 +145,8 @@ public struct TurnAppended: Codable, Sendable, Equatable {
         turnHarnessReportedUSD: Double? = nil,
         provider: String? = nil,
         awaitsUser: Bool = false,
-        maxContextWindow: Int? = nil
+        maxContextWindow: Int? = nil,
+        endsReplay: Bool = false
     ) {
         self.sessionID = sessionID
         self.modelName = modelName
@@ -151,6 +162,7 @@ public struct TurnAppended: Codable, Sendable, Equatable {
         self.provider = provider
         self.awaitsUser = awaitsUser
         self.maxContextWindow = maxContextWindow
+        self.endsReplay = endsReplay
     }
 
     public init(from decoder: Decoder) throws {
@@ -169,6 +181,7 @@ public struct TurnAppended: Codable, Sendable, Equatable {
         provider = try container.decodeIfPresent(String.self, forKey: .provider)
         awaitsUser = try container.decodeIfPresent(Bool.self, forKey: .awaitsUser) ?? false
         maxContextWindow = try container.decodeIfPresent(Int.self, forKey: .maxContextWindow)
+        endsReplay = try container.decodeIfPresent(Bool.self, forKey: .endsReplay) ?? false
     }
 }
 

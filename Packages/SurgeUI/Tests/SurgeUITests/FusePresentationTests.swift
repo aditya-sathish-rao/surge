@@ -56,7 +56,7 @@ struct FusePresentationTests {
         #expect(presentation.state == .tripped)
         #expect(presentation.isTripped)
         #expect(presentation.fillRatio == 0.75)
-        #expect(presentation.label == "Stalled 3m 14s")
+        #expect(presentation.label == "Possibly stalled 3m 14s")
         #expect(presentation.contextLabel == "75% · High")
         #expect(presentation.contextClause == "Context 75 percent, high")
     }
